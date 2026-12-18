@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Downloaded datasets (sklearn keeps them in the home folder; this is a safeguard)
+scikit_learn_data/
+*.pkz
+lfw_home/
+lfw*.tgz
