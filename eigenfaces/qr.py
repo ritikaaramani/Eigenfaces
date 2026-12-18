@@ -30,11 +30,17 @@ def householder_qr(Z):
         B[j:, j:] -= 2 * np.outer(v, v @ B[j:, j:])
         B[j + 1:, j] = 0                        # exactly 0; rounding leaves ~1e-16
         mirrors.append(v)
+    return build_q(mirrors, m, B.dtype), B[:p, :]
 
-    # Q = H_1 H_2 ... H_p times the first p columns of I: apply H_p first.
-    Q = np.eye(m, p, dtype=B.dtype)
+
+def build_q(mirrors, m, dtype):
+    """Thin Q = H_1 H_2 ... H_p times the first p columns of I, where H_j acts on
+    rows j..m-1. The product acts right to left, so apply H_p first.
+    Cost: O(m p^2)."""
+    p = len(mirrors)
+    Q = np.eye(m, p, dtype=dtype)
     for j in reversed(range(p)):
         v = mirrors[j]
         if v is not None:
             Q[j:, :] -= 2 * np.outer(v, v @ Q[j:, :])
-    return Q, B[:p, :]
+    return Q
