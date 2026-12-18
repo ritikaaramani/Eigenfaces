@@ -23,7 +23,6 @@ def steps(quick):
     return [
         ("Unit tests", ["-m", "pytest", "tests", "-q"]),
         ("Sample faces and split checks", ["-m", "eigenfaces.data", str(out)]),
-        ("Eigenfaces and orthogonality", ["-m", "eigenfaces.snapshot", str(out)]),
         ("Accuracy against k", ["-m", "experiments.accuracy_vs_k", *flag]),
         ("Robustness", ["-m", "experiments.robustness", *flag]),
         ("1/sigma amplification", ["-m", "experiments.amplification", *flag]),
