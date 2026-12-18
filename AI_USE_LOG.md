@@ -73,4 +73,5 @@ big-O cost, and no defensive checks beyond those that matter mathematically.
 
 | Date | Who | What I reviewed, changed or can explain |
 |---|---|---|
+| 2026-12-18 | Person C | reviewed all rewritten C files line by line; can explain the study-order lines in each file |
 | | | |
