@@ -49,13 +49,13 @@ def as_picture(u, shape):
 def show_matches(faces, image, rebuilt, person, matches, dist):
     """The photo, its reconstruction mu + W z, and the 5 closest training faces."""
     columns = st.columns(7)
-    columns[0].image(image, caption="test photo", use_container_width=True)
+    columns[0].image(image, caption="test photo", width="stretch")
     columns[1].image(np.clip(rebuilt, 0, 1), caption="rebuilt from 50 eigenfaces",
-                     use_container_width=True)
+                     width="stretch")
     for rank, (column, i, value) in enumerate(zip(columns[2:], matches, dist), 1):
         mark = "right person" if faces.labels[i] == person else "other person"
         column.image(faces.images[i], caption=f"{faces.people[faces.labels[i]]}, {mark}",
-                     use_container_width=True)
+                     width="stretch")
         column.metric(f"#{rank} distance", f"{value:.3f}")
 
 
@@ -69,7 +69,7 @@ def show_eigenfaces(faces, mu, W):
     for start in (0, 6):
         for column, picture, caption in zip(st.columns(6), pictures[start:start + 6],
                                             captions[start:start + 6]):
-            column.image(picture, caption=caption, use_container_width=True)
+            column.image(picture, caption=caption, width="stretch")
 
 
 def main():
