@@ -49,6 +49,26 @@ the memory limit, one BLAS thread, and black rectangles for occlusion.
 
 Results made while the `np.linalg` stubs are in use are marked NOT FINAL.
 
+## 2026-12-18: Claude rewrote Person C's files for simplicity; student reviewed every line
+
+Tool: Claude Code (Claude Opus 5.5), on branch `simplify-c`. At the student's request
+Claude rewrote Person C's files to be as simple as possible, so that every line can
+be explained in the viva: plain functions, short docstrings with the formula and
+big-O cost, and no defensive checks beyond those that matter mathematically.
+
+- Rewritten: `data.py`, `jacobi_eig.py`, `snapshot.py`, `recognition.py`,
+  `accuracy_vs_k.py`, `robustness.py`, `amplification.py`, and the tests
+  `test_data.py`, `test_jacobi_eig.py`, `test_snapshot.py`, `test_recognition.py`.
+- New: `DERIVATIONS_C.md` (the student's viva notes), `BASELINE_NUMBERS.txt`.
+- Moved: the synthetic test matrix and the eigenfaces picture went from
+  `snapshot.py` to `amplification.py`.
+- Small edits outside C's files: `interfaces.py` (one `USING_STUBS` flag),
+  `check_handoff.py` (one import), `run_all.py` (one step removed),
+  `test_experiments.py` (one call updated).
+- How it was checked: the quick-mode accuracy and robustness numbers before and
+  after the rewrite are identical (`BASELINE_NUMBERS.txt`); the splits were compared
+  row by row with the old code; the Jacobi test was confirmed to fail with `np.sign`.
+
 ## To be completed by the students
 
 | Date | Who | What I reviewed, changed or can explain |
