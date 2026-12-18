@@ -1,0 +1,56 @@
+# AI use log
+
+Tool: Claude Code (model: Claude Opus 5.5), December 2026. It covers parts C and D only.
+A's and B's parts are not written yet. Their owners should add their own entries.
+
+## What the AI wrote
+
+The AI wrote the first version of every file listed here, including comments and tests.
+
+| Stage | Files |
+|---|---|
+| 1 Numerical core | `qr.py`, `jacobi_eig.py`, `test_qr.py`, `test_jacobi_eig.py` |
+| 2 Data | `data.py`, `test_data.py` |
+| 3 Snapshot PCA | `snapshot.py`, `interfaces.py` with the temporary stubs, `test_snapshot.py` |
+| 4 Recognition | `recognition.py`, `test_recognition.py` |
+| 5 Experiments | `accuracy_vs_k.py`, `robustness.py`, `amplification.py`, `common.py`, `test_experiments.py` |
+| 6 Benchmarks | `lsfit.py`, `benchmark.py`, `make_table.py`, `shared.py`, `test_lsfit.py`, `test_benchmark.py` |
+| 7 Delivery | `demo.py`, `run_all.py`, `check_handoff.py`, `README.md`, `requirements.txt`, this log, `test_demo.py`, `test_handoff.py` |
+
+It also wrote draft viva notes in the chat.
+
+## What people decided
+
+The architecture PDF and the student's prompts set the algorithms, formulas,
+interfaces, hard rules and experiments. The student also decided:
+
+- to keep the 30% test split and the 62 × 47 LFW size;
+- not to re-orthonormalise W in snapshot PCA, so the 1/σ effect can be measured;
+- to use k = 50 for headline results, and to call the best k only a trend;
+- to report balanced accuracy and the majority baseline on LFW;
+- the theoretical slopes 2, 1, 1 and 1, 2, 2.
+
+The AI suggested these, and the student approved them: using slope 2 for Method 1
+instead of the PDF's "2–3", returning fewer than k columns with a warning, and the
+floor on the stopping tolerance.
+
+The AI chose these defaults: image sizes, k values, damage severities, benchmark sizes,
+the memory limit, one BLAS thread, and black rectangles for occlusion.
+
+## How the output was checked
+
+- Unit tests compare the hand-written code with `np.linalg`, `np.polyfit` and sklearn.
+- The AI broke the code on purpose in a scratch copy (using `np.sign`, and
+  re-orthonormalising W) and confirmed that the tests failed.
+- It rehearsed adding A's and B's code in a scratch copy, with throwaway stand-ins.
+- All numbers come from real runs. None were typed in by hand.
+
+## Not final yet
+
+Results made while the `np.linalg` stubs are in use are marked NOT FINAL.
+
+## To be completed by the students
+
+| Date | Who | What I reviewed, changed or can explain |
+|---|---|---|
+| | | |
