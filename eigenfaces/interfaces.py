@@ -98,6 +98,10 @@ def stubs_in_use():
             if hasattr(f, "stub_for")]
 
 
+# True while any stub above is still in use: every result is then NOT FINAL.
+USING_STUBS = len(stubs_in_use()) > 0
+
+
 def pca_methods():
     """All three methods by name, each with the signature pca_fit(X, k)."""
     from .snapshot import pca_fit as pca_snapshot   # here to avoid a circular import

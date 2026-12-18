@@ -23,7 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from eigenfaces import config, data, interfaces, shared            # noqa: E402
-from eigenfaces.snapshot import synthetic_ill_conditioned          # noqa: E402
+from experiments.amplification import synthetic_ill_conditioned   # noqa: E402
 
 # The solver stops at a relative residual of 1e-10. An eigenvector's error can be
 # larger than that by 1/(gap between eigenvalues), so subspaces get more room.
