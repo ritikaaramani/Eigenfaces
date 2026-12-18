@@ -9,8 +9,7 @@ on accuracy, time, memory and numerical stability.
 | 2 Direct SVD | one-sided Jacobi SVD of X | B | **temporary stub** |
 | 3 Snapshot | eigenvectors of G = XXᵀ, n × n, mapped back | C | done, but uses A's solver (**stub**) |
 
-While any stub is in use, every table and plot is marked **NOT FINAL**. To see what is
-still missing, run `python tests/check_handoff.py`.
+While any stub is in use, every table and plot is marked **NOT FINAL**.
 
 ## Setup
 
@@ -22,151 +21,79 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-If PowerShell blocks the activate script, skip it and write `.venv\Scripts\python`
-instead of `python` in every command below.
+If PowerShell blocks the activate script, write `.venv\Scripts\python` instead of
+`python` in every command below. The first run downloads Olivetti and LFW (about
+200 MB) into `scikit_learn_data` in your home folder. If a download fails, the
+program stops; it never uses substitute data.
 
-The first run downloads Olivetti and LFW (about 200 MB) into `scikit_learn_data` in
-your home folder. If a download fails the program stops; it never uses substitute data.
+## Regenerate everything
 
-## Commands
+```powershell
+python run_all.py            # full run, saved in results/
+python run_all.py --quick    # short check, saved in results/quick/
+```
+
+It runs the tests, then each experiment in its own process, and stops at the first
+failure. The last line says `final` or `NOT FINAL`.
+
+Other commands:
 
 | What | Command |
 |---|---|
 | Demo | `python -m streamlit run demo.py` |
-| Quick check of everything | `python run_all.py --quick` (saves in `results/quick/`) |
-| Full run | `python run_all.py` (saves in `results/`) |
 | Tests | `python -m pytest tests` |
 | Check A's and B's code | `python tests/check_handoff.py` |
 
-## Adding A's and B's code
+## What each results file is
 
-### Step 1: add the files
+| File | What it shows |
+|---|---|
+| `samples_olivetti.png`, `samples_lfw.png` | a few faces of each dataset |
+| `accuracy_vs_k.csv` / `.png` | 1-NN accuracy against k, all methods and metrics |
+| `robustness.csv` / `.png`, `corruption_examples.png` | accuracy when test photos are damaged |
+| `amplification.csv` / `.png`, `eigenfaces_olivetti.png` | snapshot PCA's 1/σ error growth; the eigenfaces |
+| `benchmark.csv`, `environment.json` | time, stage times, iterations and peak memory per size; the machine |
+| `comparison_table.md` | the main table: accuracy at k = 50, time, memory, slopes |
+| `slopes.csv` | every fitted log-log slope, with intercept and R² |
+| `scaling.png` | time against d and n, log-log, with the fitted lines |
+| `stages.png` | form vs solve time for Methods 1 and 3 |
 
-| Owner | New file | Function |
-|---|---|---|
-| A | `eigenfaces/subspace.py` | `top_k_eigh(A, k, tol, max_iter) -> (vals, vecs, n_iter, residuals)` |
-| A | `eigenfaces/covariance.py` | `pca_covariance(X, k) -> (mu, W, lam)` |
-| B | `eigenfaces/jacobi_svd.py` | B's own SVD function |
-| B | `eigenfaces/direct_svd.py` | `pca_svd(X, k) -> (mu, W, lam)` |
+Every CSV row has a `final` column. Headline accuracy is always at k = 50. On LFW,
+compare with the majority baseline (41% of the images are one person) and the
+balanced accuracy. Theoretical slopes are 2, 1, 1 against d and 1, 2, 2 against n
+for Methods 1, 2, 3.
 
-Rules for these files:
+## Hand-off steps for A and B
 
-- No `np.linalg`, scipy or sklearn. For a norm, use `np.sqrt(np.sum(x * x))`.
-- No `np.sign`: `np.sign(0)` is 0, which breaks Jacobi. Use `1.0 if x >= 0 else -1.0`.
-- Return `vals` and `lam` largest first. `lam` is σ²/(n−1). Keep the dtype of the input.
-- Drop components that are only rounding error, and call `warn_if_fewer(kept, k)`.
-  Method 1: keep λᵢ > eps·λ₁. Method 2: keep σᵢ > max(n, d)·eps·σ₁.
-- The solver must never use more than n vectors (k + p ≤ n), and must stop when
-  `residuals <= config.residual_limits(vals, tol, A.dtype)` for all k pairs.
-- **Do not import `interfaces`** in these files (circular import). Use `shared`.
-
-Each PCA method records its timing and iterations for the benchmark:
-
-```python
-from . import config
-from .data import center
-from .shared import record_iterations, stage, warn_if_fewer
-from .subspace import top_k_eigh            # Method 1 only
-
-def pca_covariance(X, k):
-    mu, Xc = center(X)
-    with stage("form"):
-        ...                                 # build C
-    with stage("solve"):
-        ...                                 # ask for at most min(k, n - 1, d) pairs
-    record_iterations(n_iter)               # Method 2: the number of sweeps
-    ...
-    return mu, W, lam
-```
-
-Method 2 only needs `stage("solve")`, because it forms no matrix.
-
-### Step 2: change the SWAP lines
-
-At the bottom of `eigenfaces/interfaces.py`, replace each whole line with the import
-written beside it:
-
-```python
-from .subspace import top_k_eigh
-from .covariance import pca_covariance
-from .direct_svd import pca_svd
-```
-
-You can do one at a time. Nothing else needs to change.
-
-### Step 3: check it
-
-```powershell
-python tests/check_handoff.py
-python -m pytest tests
-```
-
-The first command must end with `READY`. If it doesn't, each `FAIL` line says what is
-wrong. Send that text to the owner.
-
-### Step 4: rehearse
-
-```powershell
-python run_all.py --quick
-```
-
-It should say nothing about stubs. Look at how long the fits take before starting Step 5.
-
-### Step 5: the final run
-
-1. Plug in the laptop, close other programs and restart if you can. Free memory decides
-   which sizes Method 1 can run: d = 16384 needs about 4.4 GB, and the limit is 60% of
-   free RAM. Skipped sizes are listed in the table.
-2. Turn off sleep in the Windows power settings.
-3. Run `python run_all.py`.
-4. It must end with `No stubs in use, full run: these results are final.` Check that
-   no file in `results/` says NOT FINAL.
-5. Check that the accuracy step prints `Curves overlap` for both datasets. If it prints
-   `FLAG`, the methods disagree, so there is a bug.
-
-**The final run may take hours.** The slowest part is fitting at k = 150 in "Accuracy
-against k". Convergence depends on λₖ₊ₚ₊₁/λₖ. From the real eigenvalues, with p = 10
-extra vectors, we estimate about 180 iterations per fit at k = 150, and the 160 × 160
-Jacobi solve took about 4.5 s on a random matrix (less once nearly diagonal). With
-p = 50 the estimate drops to about 35 to 45 iterations. Try both in Step 4. If it is
-still too slow, remove 150 (and 100) from `K_VALUES` in `config.py`. Keep 50.
-
-The steps that fit every component (some unit tests and
-"1/sigma amplification") will be slow too: on LFW they solve a 901 × 901 problem with
-the hand-written Jacobi solver, including in quick mode.
-
-## Reading the results
-
-- **Headline accuracy is always at k = 50**, fixed before looking at results. Where an
-  accuracy curve peaks is only a trend: it was read off test accuracy, not tuned on
-  separate data.
-- On LFW, always compare with the majority baseline: 41% of the images are one person.
-  Balanced accuracy, the average of each person's own accuracy, is reported too.
-- Olivetti is natively 64 × 64. Larger sizes are upsampled and used only for timing.
-- Theoretical slopes are 2, 1, 1 against d and 1, 2, 2 against n for Methods 1, 2, 3.
-  They describe the work per iteration or sweep at large sizes. The measured slope can
-  differ because iteration counts change with size, and because at small d the fixed
-  n × n solve flattens the snapshot slope. `slopes.csv` has each part separately.
-- All methods use one BLAS thread. `environment.json` records the CPU, RAM, thread
-  count and library versions.
-- Memory comes from `tracemalloc`, which counts NumPy arrays. It cannot see workspace
-  inside LAPACK, so it is too low for the `np.linalg` stubs. Hand-written code has no
-  such hidden workspace.
+1. **Add the files.** A: `eigenfaces/subspace.py` with
+   `top_k_eigh(A, k, tol, max_iter) -> (vals, vecs, n_iter, residuals)` and
+   `eigenfaces/covariance.py` with `pca_covariance(X, k) -> (mu, W, lam)`.
+   B: `eigenfaces/jacobi_svd.py` and `eigenfaces/direct_svd.py` with
+   `pca_svd(X, k) -> (mu, W, lam)`.
+   - No `np.linalg`, scipy, sklearn or `np.sign` (use `1.0 if x >= 0 else -1.0`).
+   - Values largest first; `lam = σ²/(n−1)`; W is d × r with r ≤ k (call
+     `warn_if_fewer(r, k)` from `eigenfaces/shared.py` if r < k).
+   - Wrap building C in `with stage("form"):` and the solver in
+     `with stage("solve"):`, and call `record_iterations(count)`. Import these from
+     `shared`, not from `interfaces` (that would be a circular import).
+2. **Change the SWAP lines** at the bottom of `eigenfaces/interfaces.py`: replace each
+   whole line with the import written beside it. One at a time is fine.
+3. **Check:** `python tests/check_handoff.py` must end with `READY` (exit code 0).
+   Each `FAIL` line says what is wrong; send it to the owner. Then
+   `python -m pytest tests`.
+4. **Rehearse:** `python run_all.py --quick`. It should not mention stubs.
+5. **Final run:** plug in the laptop, close other programs, turn off sleep, then
+   `python run_all.py`. It may take hours. It must end with `final`, and no file in
+   `results/` may say NOT FINAL. Sizes that need more than 60% of the free RAM are
+   skipped and listed in `comparison_table.md`.
 
 ## Files
 
 ```
-eigenfaces/   config.py       all shared settings
-              data.py         loading, resizing, splits, centring
-              qr.py           Householder QR
-              jacobi_eig.py   Jacobi eigenvalue algorithm
-              lsfit.py        least-squares slope fit
-              snapshot.py     Method 3
-              recognition.py  projection, distances, 1-NN
-              shared.py       helpers for every PCA method
-              interfaces.py   the shared functions, stubs and SWAP lines
+eigenfaces/   config.py  data.py  qr.py  jacobi_eig.py  lsfit.py  snapshot.py
+              recognition.py  shared.py  interfaces.py (stubs and SWAP lines)
 experiments/  accuracy_vs_k.py  robustness.py  amplification.py
-              benchmark.py      make_table.py  common.py
+              benchmark.py  make_table.py  common.py
 tests/        unit tests, and check_handoff.py
 demo.py       run_all.py
 ```
