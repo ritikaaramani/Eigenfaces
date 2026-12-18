@@ -36,10 +36,9 @@ def test_component_errors():
 
 @pytest.mark.parametrize("svd_accuracy,overlap", [(0.9, True), (0.8, False)])
 def test_overlap_check(svd_accuracy, overlap, capsys):
-    rows, predictions = [], {}
+    rows = []
     for method, acc in (("covariance", 0.9), ("svd", svd_accuracy), ("snapshot", 0.9)):
         for metric in config.METRICS:
             rows.append(dict(seed=0, method=method, metric=metric, k=1, accuracy=acc))
-            predictions[0, method, metric, 1] = np.array([0])
-    assert accuracy_vs_k.check_overlap("x", rows, predictions) == overlap
+    assert accuracy_vs_k.check_overlap("x", rows) == overlap
     assert ("FLAG" in capsys.readouterr().out) != overlap
