@@ -131,7 +131,7 @@ Jacobi solve took about 4.5 s on a random matrix (less once nearly diagonal). Wi
 p = 50 the estimate drops to about 35 to 45 iterations. Try both in Step 4. If it is
 still too slow, remove 150 (and 100) from `K_VALUES` in `config.py`. Keep 50.
 
-The steps that fit every component (some unit tests, "Eigenfaces and orthogonality" and
+The steps that fit every component (some unit tests and
 "1/sigma amplification") will be slow too: on LFW they solve a 901 × 901 problem with
 the hand-written Jacobi solver, including in quick mode.
 
