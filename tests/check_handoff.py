@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from eigenfaces import interfaces       # noqa: E402
+from experiments.amplification import synthetic_ill_conditioned   # noqa: E402
 
 BANNED = ("np.linalg", "numpy.linalg", "scipy", "sklearn", "np.sign", "polyfit")
 TOL = 1e-8          # eigenvalues, relative to the largest, and orthonormality
@@ -95,6 +96,26 @@ def check_both_methods(pca_fit):
     return check_method(pca_fit, X, 5) + check_method(pca_fit, small, 20)
 
 
+def check_small_singular_values(pca_svd):
+    """Method 2 only. sigma falls from 1 to 1e-9. Forming X^T X squares the condition
+    number: sigma^2 = 1e-18 is far below its rounding error eps * sigma_1^2 = 2e-16,
+    so a Method 2 that is secretly Method 1 loses the trailing values. A true SVD of X
+    keeps them to about 7 digits."""
+    X, sigma = synthetic_ill_conditioned(smallest=1e-9)        # seeded, 60 x 500
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")         # dropping components is the failure
+        lam = pca_svd(X, len(sigma))[2]
+    found = np.sqrt(np.maximum(lam, 0) * (len(X) - 1))         # back from lam to sigma
+    if len(found) < len(sigma) or np.max(np.abs(found / sigma - 1)) > 1e-3:
+        return ["tiny singular values were lost, as if X^T X had been formed"]
+    return []
+
+
+def check_method_2(pca_svd):
+    """Everything Method 1 must pass, plus the tiny singular values."""
+    return check_both_methods(pca_svd) + check_small_singular_values(pca_svd)
+
+
 def run(name, func, check):
     """Print PASS or one FAIL line per problem. Returns the number of problems."""
     try:
@@ -112,7 +133,7 @@ def main():
     """Check every SWAP line that is no longer a stub."""
     parts = (("top_k_eigh", "A", check_solver),
              ("pca_covariance", "A", check_both_methods),
-             ("pca_svd", "B", check_both_methods))
+             ("pca_svd", "B", check_method_2))
     failed = stubs = 0
     for name, owner, check in parts:
         func = getattr(interfaces, name)

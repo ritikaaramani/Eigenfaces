@@ -52,6 +52,14 @@ def test_broken_method_is_caught():
     assert "wrong space" in " ".join(ch.check_both_methods(wrong_space))
 
 
+def test_hidden_x_transpose_x_is_caught():
+    # Method 1's stand-in forms C = Xc^T Xc / (n - 1): right on faces, but it is not
+    # a direct SVD, so the tiny singular values must give it away.
+    assert ch.check_small_singular_values(good_method) == []
+    assert "as if X^T X" in " ".join(
+        ch.check_small_singular_values(interfaces._stub_pca_covariance))
+
+
 def test_banned_calls_are_found():
     assert "np.linalg" in " ".join(ch.banned_calls(good_solver))   # the stubs use it
     assert ch.banned_calls(qr.householder_qr) == []
