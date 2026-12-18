@@ -3,161 +3,152 @@
 
 Run:  python -m experiments.robustness [--quick]
 
-Only the snapshot method is used: the question here is which distance metric
-copes best in the face space, and all three methods compute the same face space.
+Only Method 3 (snapshot) is used: all three methods give the same face space,
+and the question here is which distance metric copes best with damage.
 """
 
 import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.ticker import PercentFormatter
 
-from eigenfaces import config, data, recognition as rec, snapshot
+from eigenfaces import config, data, interfaces, recognition as rec, snapshot
 from experiments import common
 
-# Severity 0 is always the undamaged image, as a reference.
-SEVERITIES = {
-    "noise": (0, 0.05, 0.1, 0.2, 0.3, 0.4),
-    "occlusion": (0, 0.05, 0.1, 0.2, 0.3, 0.4),
-    "lighting": (0, 0.2, 0.4, 0.6, 0.8, 1.0),
-}
-AXIS_LABEL = {"noise": "noise standard deviation (pixels are 0 to 1)",
-              "occlusion": "fraction of the image covered",
-              "lighting": "strength of the side light"}
-COLORS = dict(zip(config.METRICS, (common.BLUE, common.ORANGE, common.AQUA)))
-MARKERS = dict(zip(config.METRICS, "os^"))
+NOT_FINAL = " (NOT FINAL: stubs)" if interfaces.USING_STUBS else ""
+# Severity 0 is the undamaged image, as a reference.
+SEVERITIES = {"noise": (0, 0.05, 0.1, 0.2, 0.3, 0.4),          # noise std
+              "occlusion": (0, 0.05, 0.1, 0.2, 0.3, 0.4),      # fraction covered
+              "lighting": (0, 0.2, 0.4, 0.6, 0.8, 1.0)}        # side-light strength
+COLORS = {"euclidean": common.BLUE, "cosine": common.ORANGE, "whitened": common.AQUA}
+
+
+def add_noise(images, sigma, rng):
+    """Add Gaussian noise with standard deviation sigma, keep pixels in [0, 1]."""
+    noisy = images + sigma * rng.standard_normal(images.shape)
+    return np.clip(noisy, 0, 1)
+
+
+def add_occlusion(images, fraction, rng):
+    """Cover `fraction` of each image with one black rectangle at a random place.
+
+    Each side is sqrt(fraction) of the image's side, so the area is `fraction`.
+    """
+    n, h, w = images.shape
+    box_h, box_w = round(h * np.sqrt(fraction)), round(w * np.sqrt(fraction))
+    out = images.copy()
+    corners = rng.random((n, 2))                # random top-left corners
+    for i in range(n):
+        top = int(corners[i, 0] * (h - box_h + 1))
+        left = int(corners[i, 1] * (w - box_w + 1))
+        out[i, top:top + box_h, left:left + box_w] = 0
+    return out
+
+
+def change_lighting(images, strength, rng):
+    """Light from the left or right: multiply by a ramp from 1 - strength on the
+    dark side to 1 + strength on the bright side, keep pixels in [0, 1]."""
+    n, h, w = images.shape
+    ramp = np.linspace(-1, 1, w)                    # left edge -1, right edge +1
+    side = rng.choice([-1, 1], size=(n, 1, 1))      # light from left or right
+    return np.clip(images * (1 + strength * side * ramp), 0, 1)
 
 
 def corrupt(images, kind, severity, seed):
-    """Return damaged copies of images (n, h, w), still within [0, 1].
-
-    The same seed gives the same random pattern at every severity, so only the
-    strength changes along each curve.
-    """
+    """Damaged copies of images (n x h x w). The same seed gives the same random
+    pattern at every severity, so only the strength changes along a curve."""
     rng = np.random.default_rng(seed)
-    n, h, w = images.shape
     if severity == 0:
         return images.copy()
-
     if kind == "noise":
-        return np.clip(images + severity * rng.standard_normal(images.shape), 0, 1)
-
+        return add_noise(images, severity, rng)
     if kind == "occlusion":
-        # One black rectangle per image, with the image's own proportions. Each
-        # side is sqrt(severity) of the full side, so the area is `severity`.
-        bh, bw = round(h * np.sqrt(severity)), round(w * np.sqrt(severity))
-        out = images.copy()
-        for image, (a, b) in zip(out, rng.random((n, 2))):
-            top, left = int(a * (h - bh + 1)), int(b * (w - bw + 1))
-            image[top:top + bh, left:left + bw] = 0
-        return out
-
-    if kind == "lighting":
-        # Light from the left or right: multiply by a ramp from 1 - severity on
-        # the dark side to 1 + severity on the bright side.
-        ramp = np.linspace(-1, 1, w)[None, None, :]
-        side = rng.choice([-1, 1], size=(n, 1, 1))
-        return np.clip(images * (1 + severity * side * ramp), 0, 1)
-
-    raise ValueError(f"unknown corruption {kind!r}")
+        return add_occlusion(images, severity, rng)
+    return change_lighting(images, severity, rng)
 
 
-def evaluate(faces, seeds=config.SEEDS, k=config.HEADLINE_K):
-    X, y = faces.X, faces.labels
+def evaluate(faces, seeds):
+    """One row per seed, damage kind, severity and metric, at k = HEADLINE_K."""
+    y = faces.labels
     rows = []
     for seed in seeds:
         train, test = data.checked_split(faces, seed)
-        baseline = data.majority_baseline(y[train], y[test])
-        mu, W, lam = snapshot.pca_fit(X[train], k)      # clean images only
-        gallery = rec.project(X[train], mu, W)
-        for kind, severities in SEVERITIES.items():
-            for severity in severities:
+        mu, W, lam = snapshot.pca_fit(faces.X[train], config.HEADLINE_K)  # clean
+        z_train = rec.project(faces.X[train], mu, W)
+        for kind in SEVERITIES:
+            for severity in SEVERITIES[kind]:
                 damaged = corrupt(faces.images[test], kind, severity, seed)
-                query = rec.project(damaged.reshape(len(test), -1), mu, W)
+                z_test = rec.project(damaged.reshape(len(test), -1), mu, W)
                 for metric in config.METRICS:
-                    pred = rec.predict_1nn(query, gallery, y[train], metric, lam)
+                    pred = rec.predict_1nn(z_test, z_train, y[train], metric, lam)
                     rows.append(dict(
                         dataset=faces.name, seed=seed, corruption=kind,
-                        severity=severity, metric=metric, components=W.shape[1],
+                        severity=severity, metric=metric,
                         accuracy=rec.accuracy(y[test], pred),
-                        balanced_accuracy=rec.balanced_accuracy(y[test], pred),
-                        baseline=baseline))
+                        balanced_accuracy=rec.balanced_accuracy(y[test], pred)))
     return rows
 
 
 def report(name, rows):
-    lfw = name == "lfw"
-    print(f"\n{name}: mean accuracy on damaged test images, snapshot, "
-          f"k={config.HEADLINE_K}" + (" (balanced accuracy in brackets)" if lfw else ""))
-    print(f"{'corruption':11s}{'severity':>8s}"
-          + "".join(f"{m:>16s}" for m in config.METRICS) + f"{'baseline':>10s}")
-    for kind, severities in SEVERITIES.items():
-        for severity in severities:
-            line = f"{kind:11s}{severity:8.2f}"
-            for metric in config.METRICS:
-                match = dict(corruption=kind, severity=severity, metric=metric)
-                cell = f"{common.mean_std(rows, 'accuracy', **match)[0]:.1%}"
-                if lfw:
-                    cell += f" ({common.mean_std(rows, 'balanced_accuracy', **match)[0]:.1%})"
-                line += f"{cell:>16s}"
-            print(line + f"{common.mean_std(rows, 'baseline')[0]:10.1%}")
+    """Print mean accuracy for every kind of damage, severity and metric."""
+    print(f"\n{name}: mean accuracy on damaged test images, k = {config.HEADLINE_K}")
+    print(f"{'damage':10s}{'severity':>9s}" + "".join(f"{m:>11s}" for m in config.METRICS))
+    for kind in SEVERITIES:
+        for severity in SEVERITIES[kind]:
+            print(f"{kind:10s}{severity:9.2f}" + "".join(
+                f"{common.mean_std(rows, 'accuracy', corruption=kind, severity=severity, metric=m)[0]:11.1%}"
+                for m in config.METRICS))
 
 
-def plot(results):
-    """results maps a dataset name to (faces, rows)."""
-    panels = [("olivetti", "accuracy", "Olivetti accuracy"),
-              ("lfw", "accuracy", "LFW accuracy"),
-              ("lfw", "balanced_accuracy", "LFW balanced accuracy")]
-    fig, axes = plt.subplots(3, 3, figsize=(12, 10), sharey=True, sharex="col")
-    for row, (name, value, label) in zip(axes, panels):
-        faces, rows = results[name]
-        for ax, (kind, severities) in zip(row, SEVERITIES.items()):
+def plot(all_rows):
+    """One row of panels per dataset, one panel per kind of damage."""
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7), sharey=True)
+    for row, name in zip(axes, ("olivetti", "lfw")):
+        rows = [r for r in all_rows if r["dataset"] == name]
+        for ax, kind in zip(row, SEVERITIES):
             for metric in config.METRICS:
-                stats = [common.mean_std(rows, value, corruption=kind,
-                                         severity=s, metric=metric) for s in severities]
-                mean, std = np.array(stats).T
-                ax.plot(severities, mean, color=COLORS[metric], marker=MARKERS[metric],
-                        ms=7, mec="white", label=metric)
-                ax.fill_between(severities, mean - std, mean + std,
-                                color=COLORS[metric], alpha=0.12, lw=0)
-            common.draw_baseline(ax, f"{label}, {kind}", value, rows,
-                                 len(faces.people))
+                curve = [common.mean_std(rows, "accuracy", corruption=kind,
+                                         severity=s, metric=metric)[0]
+                         for s in SEVERITIES[kind]]
+                ax.plot(SEVERITIES[kind], curve, "o-", color=COLORS[metric], label=metric)
             ax.set_ylim(0, 1)
-            ax.yaxis.set_major_formatter(PercentFormatter(1))
-        row[0].set_ylabel(value.replace("_", " "))
-    for ax, kind in zip(axes[-1], SEVERITIES):
-        ax.set_xlabel(AXIS_LABEL[kind])
-    axes[0, 2].legend(loc="lower left", bbox_to_anchor=(0, 0.08))
-    n_seeds = len({r["seed"] for r in rows})
-    common.save_figure(fig, "robustness.png",
-                       f"Accuracy on damaged test images, snapshot PCA, "
-                       f"k={config.HEADLINE_K}, mean ±1 std over {n_seeds} seeds")
+            ax.set_title(f"{name}, {kind}")
+            ax.set_xlabel("severity")
+        row[0].set_ylabel("accuracy")
+    axes[0, 2].legend()
+    fig.suptitle(f"Accuracy on damaged test images, snapshot PCA, "
+                 f"k = {config.HEADLINE_K}" + NOT_FINAL)
+    fig.tight_layout()
+    fig.savefig(common.results_dir() / "robustness.png", dpi=120)
+    plt.close(fig)
 
 
 def plot_examples(faces):
-    """One face at every severity, to check the damage by eye."""
+    """One face at every severity of every kind of damage, to check it by eye."""
     fig, axes = plt.subplots(3, 6, figsize=(10, 6))
-    for row, (kind, severities) in zip(axes, SEVERITIES.items()):
-        for ax, severity in zip(row, severities):
-            ax.imshow(corrupt(faces.images[:1], kind, severity, seed=0)[0],
-                      cmap="gray", vmin=0, vmax=1)
+    for row, kind in zip(axes, SEVERITIES):
+        for ax, severity in zip(row, SEVERITIES[kind]):
+            damaged = corrupt(faces.images[:1], kind, severity, seed=0)[0]
+            ax.imshow(damaged, cmap="gray", vmin=0, vmax=1)
             ax.set_title(f"{kind} {severity}")
             ax.axis("off")
-    common.save_figure(fig, "corruption_examples.png", "Test image damage, by severity")
+    fig.suptitle("Test image damage, by severity")
+    fig.tight_layout()
+    fig.savefig(common.results_dir() / "corruption_examples.png", dpi=120)
+    plt.close(fig)
 
 
 def main(quick=False):
     common.start(quick)
     seeds = config.QUICK_SEEDS if quick else config.SEEDS
-    results = {}
+    all_rows = []
     for faces in common.load_datasets():
         rows = evaluate(faces, seeds)
-        results[faces.name] = faces, rows
         report(faces.name, rows)
-    common.save_csv("robustness.csv", [r for _, rows in results.values() for r in rows])
-    plot(results)
-    plot_examples(results["olivetti"][0])
+        all_rows += rows
+    common.save_csv("robustness.csv", all_rows)
+    plot(all_rows)
+    plot_examples(data.load_olivetti())
 
 
 if __name__ == "__main__":
