@@ -111,6 +111,13 @@ def comparison(acc, bench, slopes):
         "## Sizes that were skipped", "\n".join(skipped) or "None."])
 
 
+def size_ticks(ax, sizes):
+    """Label the log x axis with the sizes actually measured, as plain numbers."""
+    sizes = sorted(set(sizes))
+    ax.set_xticks(sizes, [f"{s:.0f}" for s in sizes])
+    ax.minorticks_off()
+
+
 def plot_scaling(bench, slopes, final):
     """Log-log time against d and against n: dots measured, lines fitted."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
@@ -127,6 +134,7 @@ def plot_scaling(bench, slopes, final):
         ax.set(xscale="log", yscale="log", ylabel="median time (s)",
                xlabel="pixels per image d" if sweep == "d" else "training images n",
                title=f"Time against {sweep} (dots: measured, lines: fit)")
+        size_ticks(ax, [r[sweep] for r in bench if r["sweep"] == sweep])
         ax.legend()
     common.save_figure(fig, "scaling.png", "How time grows", data_final=final)
 
@@ -144,6 +152,7 @@ def plot_stages(bench, final):
                     color=common.ORANGE, label="eigensolver")
             ax.set(xscale="log", yscale="log", xlabel=sweep, ylabel="median time (s)",
                    title=f"{NAMES[method]}, against {sweep}")
+            size_ticks(ax, sizes)
             ax.legend()
     common.save_figure(fig, "stages.png", "Where Methods 1 and 3 spend their time",
                        data_final=final)
