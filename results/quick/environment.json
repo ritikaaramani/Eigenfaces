@@ -1,24 +1,12 @@
 {
-  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "cpu": "Intel64 Family 6 Model 189 Stepping 1, GenuineIntel",
   "cores": 8,
   "ram_gb": 16.8,
-  "ram_available_gb_at_start": 1.1,
-  "os": "Windows 11",
+  "os": "Windows 10.0.26100",
   "python": "3.9.2",
-  "blas": [
-    "openblas 0.3.23.dev, 1 thread(s)",
-    "openblas 0.3.27, 1 thread(s)"
-  ],
-  "libraries": {
-    "numpy": "1.26.4",
-    "scipy": "1.13.1",
-    "scikit-learn": "1.6.1",
-    "scikit-image": "0.24.0",
-    "matplotlib": "3.9.4"
-  },
+  "numpy": "1.26.4",
+  "blas_threads": 1,
   "k": 50,
-  "tol": 1e-10,
-  "max_iter": 1000,
   "stubs_in_use": [
     "A: subspace iteration",
     "A: Method 1 (covariance PCA)",
