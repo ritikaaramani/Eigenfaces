@@ -69,6 +69,9 @@ def test_banned_calls_are_found():
     assert ch.banned_calls(subspace.top_k_eigh) == []
 
 
-def test_exit_code_is_2_while_stubs_remain(capsys):
-    assert ch.main() == 2
-    assert "STUB top_k_eigh" in capsys.readouterr().out
+def test_exit_code(capsys):
+    # 2 while any stub remains; 0 (READY) once all three parts are real and pass.
+    if interfaces.stubs_in_use():
+        assert ch.main() == 2 and "STUB" in capsys.readouterr().out
+    else:
+        assert ch.main() == 0 and "READY" in capsys.readouterr().out
