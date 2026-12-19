@@ -87,9 +87,10 @@ def _stub_pca_svd(X, k):
 # ======================================================================
 # SWAP LINES: replace a whole line with the import written beside it.
 # ======================================================================
-top_k_eigh = _stub_top_k_eigh          # SWAP: from .subspace import top_k_eigh
-pca_covariance = _stub_pca_covariance  # SWAP: from .covariance import pca_covariance
-from .direct_svd import pca_svd        # SWAP: from .direct_svd import pca_svd --> swapped
+from .subspace import top_k_eigh
+from .covariance import pca_covariance
+from .direct_svd import pca_svd
+
 
 
 def stubs_in_use():
