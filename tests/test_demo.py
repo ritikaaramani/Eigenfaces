@@ -22,11 +22,20 @@ def check_page(app):
 def test_demo_controls():
     app = AppTest.from_file(DEMO, default_timeout=120).run()
     check_page(app)
-    metric, damage = app.sidebar.radio
+    _, metric, damage = app.sidebar.radio
     for choice in config.METRICS:
         check_page(metric.set_value(choice).run())
     for choice in SEVERITIES:
         check_page(damage.set_value(choice).run())
+
+
+def test_demo_method_selector():
+    """Method 1 fits and the page works; Method 2 is left out, it takes minutes."""
+    app = AppTest.from_file(DEMO, default_timeout=300).run()
+    method = app.sidebar.radio[0]
+    assert method.value.startswith("Method 3")
+    check_page(method.set_value("Method 1 · Covariance (A)").run())
+    check_page(app.sidebar.checkbox[0].check().run())
 
 
 def test_demo_lfw():
