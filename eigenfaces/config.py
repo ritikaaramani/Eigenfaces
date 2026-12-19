@@ -16,8 +16,9 @@ LFW_MIN_FACES = 70              # keep only people with at least this many image
 LFW_RESIZE = 0.5                # sklearn's default: 125x94 crops become 62x47
 
 # Side lengths of the square Olivetti images for the scaling study (d = side^2).
-# Olivetti is natively 64x64. Anything larger is upsampled: it has more pixels
-# but no new information, so it is for timing and memory only, never accuracy.
+# Olivetti is natively 64x64, so every size here is a real (downsampled or native)
+# resolution. The brief's sizes above 64 would be upsampled: more pixels but no new
+# information, usable for timing and memory only, never for accuracy.
 SCALING_SIDES = (16, 24, 32, 48, 64)    # REDUCED from (16, 24, 32, 48, 64, 96, 128)
 
 RESULTS_DIR = "results"
