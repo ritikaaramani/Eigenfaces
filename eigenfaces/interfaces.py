@@ -89,7 +89,8 @@ def _stub_pca_svd(X, k):
 # ======================================================================
 from .subspace import top_k_eigh
 from .covariance import pca_covariance
-pca_svd = _stub_pca_svd                # SWAP: from .direct_svd import pca_svd
+from .direct_svd import pca_svd
+
 
 
 def stubs_in_use():
