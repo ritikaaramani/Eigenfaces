@@ -1,6 +1,7 @@
 """One-sided (Hestenes) Jacobi SVD (owner: B)."""
 
 import numpy as np
+from . import config
 
 
 def _round_robin_pairs(m):
@@ -17,7 +18,7 @@ def _round_robin_pairs(m):
     return rounds
 
 
-def jacobi_svd(A, tol=1e-10, max_sweeps=30):
+def jacobi_svd(A, tol=config.TOL, max_sweeps=config.MAX_ITER):
     """Computing thin SVD:  A = U diag(S) V^T using one-sided Jacobi rotations.
 
     Works on columns of A (d x n) until all column pairs are orthogonal.

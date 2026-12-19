@@ -23,7 +23,7 @@ def pca_svd(X, k):
 
     # Running Jacobi SVD on Xc^T (d x n) so columns are the faces
     with stage("solve"):
-        U, S, _, n_sweeps = jacobi_svd(Xc.T, tol=config.TOL)
+        U, S, _, n_sweeps = jacobi_svd(Xc.T, tol=config.TOL, max_sweeps=config.MAX_ITER)
     record_iterations(n_sweeps)
 
     # Dropping components that are only rounding error (sigma <= max(n, d) * eps * sigma_1)
