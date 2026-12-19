@@ -5,9 +5,6 @@ import pytest
 from eigenfaces import config
 from experiments import benchmark, make_table
 
-pytestmark = pytest.mark.filterwarnings(
-    "ignore::eigenfaces.interfaces.TemporaryStubWarning")
-
 
 def test_one_case_measures_every_method():
     X = np.random.default_rng(0).standard_normal((80, 100))

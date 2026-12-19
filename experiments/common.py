@@ -2,7 +2,6 @@
 
 import csv
 import sys
-import warnings
 from pathlib import Path
 
 import matplotlib
@@ -51,8 +50,6 @@ def start(quick=False):
     _quick = quick
     sys.stdout.reconfigure(encoding="utf-8")    # Windows consoles need this
     announce_stubs()
-    # Said once, clearly, above: don't repeat it on every fit.
-    warnings.simplefilter("ignore", interfaces.TemporaryStubWarning)
 
 
 def announce_stubs():
