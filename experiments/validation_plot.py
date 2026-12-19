@@ -1,4 +1,8 @@
-"""Run Part B validation: cross-method principal angles & Eckart-Young plot (owner: B)."""
+"""Run Part B validation: cross-method principal angles & Eckart-Young plot (owner: B).
+
+Writes results/validation.csv (largest principal angle and largest eigenvalue
+difference for each pair of methods) and results/eckart_young.png.
+"""
 
 from pathlib import Path
 
@@ -10,9 +14,11 @@ import numpy as np
 from eigenfaces import interfaces, snapshot
 from eigenfaces.data import checked_split, load_olivetti
 from eigenfaces.validation import eckart_young_errors, principal_angles
+from experiments import common
 
 
 def main():
+    common.start()                      # final-flag convention, as in every experiment
     out = Path(__file__).resolve().parent.parent / "results"
     out.mkdir(exist_ok=True)
 
@@ -24,20 +30,22 @@ def main():
     k_val = 20
     X_small = X_train[:80]  # small subset so Method 1 + 2 + 3 run quickly
 
-    _, W1, lam1 = interfaces.pca_covariance(X_small, k_val)
-    _, W2, lam2 = interfaces.pca_svd(X_small, k_val)
-    _, W3, lam3 = snapshot.pca_fit(X_small, k_val)
+    fits = {"covariance": interfaces.pca_covariance(X_small, k_val),
+            "svd": interfaces.pca_svd(X_small, k_val),
+            "snapshot": snapshot.pca_fit(X_small, k_val)}
 
-    ang_12 = float(np.max(principal_angles(W1, W2)))
-    ang_23 = float(np.max(principal_angles(W2, W3)))
-    ang_13 = float(np.max(principal_angles(W1, W3)))
-
-    print(f"Cross-method principal angles (n=80, k={k_val}):")
-    print(f"  Method 1 (Covariance) vs Method 2 (Direct SVD): max angle = {ang_12:.2e} rad")
-    print(f"  Method 2 (Direct SVD) vs Method 3 (Snapshot)  : max angle = {ang_23:.2e} rad")
-    print(f"  Method 1 (Covariance) vs Method 3 (Snapshot)  : max angle = {ang_13:.2e} rad")
-    print(f"  Max eigenvalue diff (M1 vs M2): {float(np.max(np.abs(lam1 - lam2))):.2e}")
-    print(f"  Max eigenvalue diff (M2 vs M3): {float(np.max(np.abs(lam2 - lam3))):.2e}")
+    print(f"Cross-method principal angles (n={len(X_small)}, k={k_val}):")
+    rows = []
+    for a, b in (("covariance", "svd"), ("svd", "snapshot"), ("covariance", "snapshot")):
+        _, Wa, lam_a = fits[a]
+        _, Wb, lam_b = fits[b]
+        angle = float(np.max(principal_angles(Wa, Wb)))
+        eig_diff = float(np.max(np.abs(lam_a - lam_b)))
+        print(f"  {a:10s} vs {b:8s}: max angle = {angle:.2e} rad, "
+              f"max eigenvalue diff = {eig_diff:.2e}")
+        rows.append(dict(method_a=a, method_b=b, n=len(X_small), k=k_val,
+                         max_angle_rad=angle, max_eigenvalue_diff=eig_diff))
+    common.save_csv("validation.csv", rows)
 
     # Eckart-Young measured vs theoretical reconstruction error
     k_values = [5, 10, 20, 30, 50, 75, 100]

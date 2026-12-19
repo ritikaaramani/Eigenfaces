@@ -25,7 +25,7 @@ Every row of every CSV in `results/` has `final = True`. In short:
 - The time to form C or G follows the theoretical slopes; total time does not,
   because the size-independent work inside each solver iteration dominates at these
   sizes. `slopes.csv` has every fit.
-- `eckart_young.png` and the validation step's printout: the three methods' subspaces agree to about
+- `validation.csv` and `eckart_young.png`: the three methods' subspaces agree to about
   3e-8 rad, and the reconstruction error matches Eckart–Young.
 
 ## Setup
@@ -80,6 +80,8 @@ Other commands:
 | `accuracy_vs_k.csv` / `.png` | 1-NN accuracy against k, all methods and metrics |
 | `robustness.csv` / `.png`, `corruption_examples.png` | accuracy when test photos are damaged |
 | `amplification.csv` / `.png`, `eigenfaces_olivetti.png` | snapshot PCA's 1/σ error growth; the eigenfaces |
+| `validation.csv` | largest principal angle and eigenvalue difference between each pair of methods |
+| `eckart_young.png` | measured reconstruction error against Eckart–Young's Σ_{i>k} σᵢ² |
 | `benchmark.csv`, `environment.json` | time, stage times, iterations and peak memory per size; the machine |
 | `comparison_table.md` | the main table: accuracy at k = 50, time, memory, slopes |
 | `slopes.csv` | every fitted log-log slope, with intercept and R² |
