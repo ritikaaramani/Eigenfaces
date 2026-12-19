@@ -30,7 +30,7 @@ Every row of every CSV in `results/` has `final = True`. In short:
 
 ## Setup
 
-Python 3.9, in this folder (PowerShell):
+Python 3.11, in this folder (PowerShell):
 
 ```powershell
 python -m venv .venv
