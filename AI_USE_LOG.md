@@ -101,6 +101,12 @@ docstrings with the formula and big-O cost. No file outside D's was edited.
   `python run_all.py --quick` runs to the end (NOT FINAL: stubs), the banned-call
   search finds nothing in `qr.py` and `lsfit.py`, and the demo starts without errors.
 
+## 2026-12-19: viva section removed from the walkthrough
+
+At the student's request Claude removed section 15 ("Likely viva questions",
+including the "lines to explain" study table) from `PROJECT_WALKTHROUGH.md`, and its
+entry in the contents list. `DERIVATIONS_C.md` is kept for now, pending Person C.
+
 ## To be completed by the students
 
 | Date | Who | What I reviewed, changed or can explain |

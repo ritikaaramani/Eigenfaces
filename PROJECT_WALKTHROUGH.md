@@ -29,7 +29,6 @@ answers), see `DERIVATIONS_C.md`.
 12. [What's left before submission](#12-whats-left-before-submission)
 13. [Tests](#13-tests)
 14. [Design decisions, and who made them](#14-design-decisions-and-who-made-them)
-15. [Likely viva questions](#15-likely-viva-questions)
 
 ---
 
@@ -674,50 +673,3 @@ accuracy, robustness and amplification numbers and identical splits; the simplif
 D code compared with `BASELINE_NUMBERS_D.txt` (QR to 1e-15, slope fits to 1e-14 on the
 same saved timings, identical table accuracies, the same benchmark sizes).
 
----
-
-## 15. Likely viva questions
-
-Person C's full list, with derivations, is in `DERIVATIONS_C.md` §6. The lines to be
-able to explain, in reading order (C's files first, then D's):
-
-| File | Lines |
-|---|---|
-| `data.py` | `:81` 30% of each person to test; `:96` everyone in both parts; `:121` `mu` from training rows only |
-| `jacobi_eig.py` | `:26` the smaller root, \|θ\| ≤ 45°; `:32` the column rotation; `:57` the stopping rule |
-| `snapshot.py` | `:20` G is n × n; `:35` the √eps cut-off; `:42` W = Xcᵀ V / σ |
-| `recognition.py` | `:15` ‖a‖² + ‖b‖² − 2aᵀb; `:30` whitened = Mahalanobis; `:44` the 1-NN `argmin` |
-| `accuracy_vs_k.py` | `:33` fit once at max k; `:39` first k columns; `:82` the 0.5% overlap check |
-| `robustness.py` | `:28` noise; `:41` the occlusion loop; `:76` fit on clean images only |
-| `amplification.py` | `:46` the error of eigenface i; `:64` σ₁/σᵢ; `:70` the theory line |
-| `qr.py` (D) | `:25` the sign without `np.sign`; `:30` HB = B − 2v(vᵀB) without forming H; `:42` apply the mirrors in reverse for Q |
-| `lsfit.py` (D) | `:24` A = [1, log size]; `:26` solve Rb = Qᵀy (no AᵀA); `:14` back-substitution |
-| `benchmark.py` (D) | `:54` the warm-up fit; `:63` the median time; `:43` Method 1's d × d memory |
-| `make_table.py` (D) | `:22` the theoretical slopes; `:95` compare at the largest d all methods ran; `:168` final only if the saved rows are final |
-| `check_handoff.py` (D) | `:73` r from `W.shape[1]`; `:38` subspaces compared without signs; `:104` tiny σ catch a hidden XᵀX |
-| `demo.py` (D) | `:22` fit on training images only; `:88` reconstruction μ + Wz; `:91` the 1-NN decision |
-| `run_all.py` (D) | `:33` each step in its own process; `:34` stop at the first failure; `:37` final or NOT FINAL |
-
-**Why does snapshot PCA give the same eigenfaces as covariance PCA?**
-If Gv = σ²v then XcᵀXc(Xcᵀv) = σ²(Xcᵀv). Normalise by ‖Xcᵀv‖ = σ.
-
-**When is each method best?**
-Snapshot when n ≪ d (faces). Covariance when d ≪ n. Direct SVD is the most accurate
-because it never squares the condition number.
-
-**Why not re-orthonormalise W in Method 3?**
-That would hide the 1/σ error we measure. On real faces it is tiny anyway.
-
-**Why is `np.sign` banned?**
-`np.sign(0) = 0`. In Householder that gives v = x and no zeros; in Jacobi it gives no
-rotation when τ = 0.
-
-**Why centre only with training data?**
-Using test rows in μ leaks information about the test set into the model.
-
-**Why is LFW accuracy so much lower?**
-It is uncontrolled and imbalanced: 41% is one person. Compare with the baseline and
-look at balanced accuracy.
-
-**Why one BLAS thread?**
-So that measured slopes reflect the algorithm rather than threading.
