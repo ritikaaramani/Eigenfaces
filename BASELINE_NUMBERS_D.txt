@@ -1,0 +1,59 @@
+Person D baseline, recorded 2026-12-18 before simplifying D's files
+(branch simplify-d, from main at 1b0d0e7). Results are NOT FINAL (stubs).
+
+1. householder_qr: diagonal of R and ||QR - Z|| (Frobenius)
+  tall 8x4 seed 0: diag(R) = ['-2.7463196193430952', '-1.9080334335336082', '-2.3396270476592762', '1.1878806649260707']
+  tall 8x4 seed 0: ||QR - Z|| = 1.214e-15
+  square 5x5 seed 1: diag(R) = ['-0.82351053299279009', '1.1532777280694138', '1.4745484242752627', '0.76734076440166177', '1.5434330013359279']
+  square 5x5 seed 1: ||QR - Z|| = 2.430e-15
+  6x4 seed 2, column 1 zero: diag(R) = ['-2.1135977683984235', '0', '-1.2456700567992622', '1.2820230726545063']
+  6x4 seed 2, column 1 zero: ||QR - Z|| = 1.458e-15
+
+2. lsfit refitted on results/quick/benchmark.csv (log t = intercept + slope log size)
+  d covariance total           slope 2.800160078986190  intercept -19.708498870289525  R^2 0.998986811503423
+  d covariance form            slope 2.062812330229943  intercept -17.407023942710541  R^2 0.998526727511331
+  d covariance solve           slope 2.889014940480556  intercept -20.398302932787754  R^2 0.999276022401386
+  d svd total                  slope 0.869938969892752  intercept -8.705622292848441  R^2 0.989816642439115
+  d svd solve                  slope 0.875170445183979  intercept -8.766511487424678  R^2 0.987511677428421
+  d snapshot total             slope 0.388636118089865  intercept -6.375833346351119  R^2 0.844011665252915
+  d snapshot form              slope 0.901068262990743  intercept -11.234473226786680  R^2 0.922475709469956
+  d snapshot solve             slope 0.031327072351616  intercept -4.602588525522233  R^2 0.018624982258759
+  n covariance total           slope 0.064585105118364  intercept -1.539608459775330  R^2 0.493107815470992
+  n covariance form            slope 0.740201538650480  intercept -7.737495670561889  R^2 0.999818609086516
+  n covariance solve           slope 0.016079400335688  intercept -1.373296328257126  R^2 0.058808842344030
+  n svd total                  slope 2.094652811653178  intercept -14.013027988363575  R^2 0.999673384057851
+  n svd solve                  slope 2.111917848864702  intercept -14.131357368569915  R^2 0.999660101503255
+  n snapshot total             slope 2.134012410971764  intercept -15.179889794024504  R^2 0.999661825204143
+  n snapshot form              slope 2.135048951562400  intercept -16.706315456540402  R^2 0.996975819599563
+  n snapshot solve             slope 2.453740502168066  intercept -17.439528818793121  R^2 0.998787639667827
+
+3. Accuracy columns of results/quick/comparison_table.md
+  main | 1 Covariance | 91.7% ± 0.0% | 50.6% ± 0.9%
+  main | 2 Direct SVD | 91.7% ± 0.0% | 50.6% ± 0.9%
+  main | 3 Snapshot | 91.7% ± 0.0% | 50.6% ± 0.9%
+  detail | olivetti | euclidean | 1 Covariance | 91.7% ± 0.0% | 2.5% | -
+  detail | olivetti | euclidean | 2 Direct SVD | 91.7% ± 0.0% | 2.5% | -
+  detail | olivetti | euclidean | 3 Snapshot | 91.7% ± 0.0% | 2.5% | -
+  detail | olivetti | cosine | 1 Covariance | 90.0% ± 1.2% | 2.5% | -
+  detail | olivetti | cosine | 2 Direct SVD | 90.0% ± 1.2% | 2.5% | -
+  detail | olivetti | cosine | 3 Snapshot | 90.0% ± 1.2% | 2.5% | -
+  detail | olivetti | whitened | 1 Covariance | 91.2% ± 0.6% | 2.5% | -
+  detail | olivetti | whitened | 2 Direct SVD | 91.2% ± 0.6% | 2.5% | -
+  detail | olivetti | whitened | 3 Snapshot | 91.2% ± 0.6% | 2.5% | -
+  detail | lfw | euclidean | 1 Covariance | 50.6% ± 0.9% | 41.2% | 41.2% ± 1.9%
+  detail | lfw | euclidean | 2 Direct SVD | 50.6% ± 0.9% | 41.2% | 41.2% ± 1.9%
+  detail | lfw | euclidean | 3 Snapshot | 50.6% ± 0.9% | 41.2% | 41.2% ± 1.9%
+  detail | lfw | cosine | 1 Covariance | 53.1% ± 0.7% | 41.2% | 42.8% ± 0.2%
+  detail | lfw | cosine | 2 Direct SVD | 53.1% ± 0.7% | 41.2% | 42.8% ± 0.2%
+  detail | lfw | cosine | 3 Snapshot | 53.1% ± 0.7% | 41.2% | 42.8% ± 0.2%
+  detail | lfw | whitened | 1 Covariance | 65.5% ± 1.5% | 41.2% | 56.8% ± 0.2%
+  detail | lfw | whitened | 2 Direct SVD | 65.5% ± 1.5% | 41.2% | 56.8% ± 0.2%
+  detail | lfw | whitened | 3 Snapshot | 65.5% ± 1.5% | 41.2% | 56.8% ± 0.2%
+
+4. Quick benchmark: sizes each method ran or skipped
+  d covariance: ran 5 [n=200 d=256, n=200 d=400, n=200 d=576, n=200 d=1024, n=200 d=1600]; skipped none
+  d svd: ran 5 [n=200 d=256, n=200 d=400, n=200 d=576, n=200 d=1024, n=200 d=1600]; skipped none
+  d snapshot: ran 5 [n=200 d=256, n=200 d=400, n=200 d=576, n=200 d=1024, n=200 d=1600]; skipped none
+  n covariance: ran 5 [n=100 d=744, n=150 d=744, n=200 d=744, n=300 d=744, n=400 d=744]; skipped none
+  n svd: ran 5 [n=100 d=744, n=150 d=744, n=200 d=744, n=300 d=744, n=400 d=744]; skipped none
+  n snapshot: ran 5 [n=100 d=744, n=150 d=744, n=200 d=744, n=300 d=744, n=400 d=744]; skipped none
