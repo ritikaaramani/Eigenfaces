@@ -23,6 +23,7 @@ COMMANDS = [
     ["-m", "experiments.accuracy_vs_k", *QUICK],
     ["-m", "experiments.robustness", *QUICK],
     ["-m", "experiments.amplification", *QUICK],
+    ["-m", "experiments.validation_plot"],             # no --quick option: always full
     ["-m", "experiments.benchmark", *QUICK],
     ["-m", "experiments.make_table", *QUICK],
 ]

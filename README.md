@@ -33,8 +33,19 @@ python run_all.py            # full run, saved in results/
 python run_all.py --quick    # short check, saved in results/quick/
 ```
 
-It runs the tests, then each experiment in its own process, and stops at the first
-failure. The last line says `final` or `NOT FINAL`.
+It runs these steps, each in its own process, and stops at the first failure:
+
+1. `pytest tests`: the unit tests
+2. `eigenfaces.data`: sample faces and split checks
+3. `experiments.accuracy_vs_k`
+4. `experiments.robustness`
+5. `experiments.amplification`
+6. `experiments.validation_plot`: B's principal angles and Eckart–Young plot (has no
+   quick mode, so it always writes `results/eckart_young.png`)
+7. `experiments.benchmark`
+8. `experiments.make_table`
+
+The last line says `final` or `NOT FINAL`.
 
 Other commands:
 
