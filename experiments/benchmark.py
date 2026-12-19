@@ -31,7 +31,9 @@ def environment():
             "numpy": np.__version__,
             "blas_threads": config.BLAS_THREADS,
             "k": config.HEADLINE_K,
-            "stubs_in_use": interfaces.stubs_in_use()}
+            "stubs_in_use": interfaces.stubs_in_use(),
+            "seeds": config.SEEDS, "k_values": config.K_VALUES,
+            "settings": config.REDUCED_SETTINGS}
 
 
 def memory_guard(method, n, d):
@@ -113,8 +115,8 @@ def run(short):
         X = data.resize_faces(olivetti, (side, side)).X
         rows += run_case("d", first_rows(X, config.BENCH_FIXED_N), repeats)
     lfw = data.load_lfw()
-    if short:
-        lfw = data.resize_faces(lfw, config.BENCH_SHORT_LFW_SHAPE)
+    shape = config.BENCH_SHORT_LFW_SHAPE if short else config.BENCH_LFW_SHAPE
+    lfw = data.resize_faces(lfw, shape)         # smaller d keeps Method 2 affordable
     for n in n_values:
         rows += run_case("n", first_rows(lfw.X, n), repeats)
     return rows

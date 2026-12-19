@@ -171,6 +171,7 @@ def main(quick=False):
     text = comparison(acc, bench, slopes)
     if not final:
         text = "**NOT FINAL.** Made with temporary stubs or in quick mode.\n\n" + text
+    text += "\n\n## Settings\n\n" + config.REDUCED_SETTINGS + "."
     text += "\n\n## Measured on\n\n" + ", ".join(f"{k}: {v}" for k, v in env.items())
     (out / "comparison_table.md").write_text(text + "\n", encoding="utf-8")
     print(text)

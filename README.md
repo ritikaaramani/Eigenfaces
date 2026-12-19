@@ -63,6 +63,28 @@ compare with the majority baseline (41% of the images are one person) and the
 balanced accuracy. Theoretical slopes are 2, 1, 1 against d and 1, 2, 2 against n
 for Methods 1, 2, 3.
 
+## Settings used for the reported results
+
+The full settings from the brief would take an estimated 7-10 hours on our laptop.
+Almost all of that time goes to B's hand-written Jacobi SVD, whose cost does not depend
+on k, and to the benchmark sizes. The reported results therefore use these
+**reduced** settings, set in `eigenfaces/config.py`. Every reduced line there says
+`REDUCED from ...`:
+
+- Seeds: 3 (0, 1, 2) instead of 5.
+- k values: 1, 5, 10, 20, 30, 40, 50 instead of 1 ... 150. The headline k = 50 is
+  unchanged.
+- Benchmark timing: median of 2 timed fits (after a warm-up) instead of 5.
+- d sweep: Olivetti at 16, 24, 32, 48 and 64 pixels square (d up to 4096) instead of
+  up to 128 × 128. All 5 sizes are real resolutions, none upsampled.
+- n sweep: n = 100, 150, 200, 300, 400 on LFW resized to 31 × 24 (d = 744) instead
+  of n up to 1200 at d = 2914.
+
+Not reduced: both datasets, every method's maths and stopping rule, the splits, the
+metrics and the robustness and amplification studies. `environment.json` and
+`comparison_table.md` repeat this list. To run the brief's full settings, put the
+`REDUCED from` values back.
+
 ## Hand-off steps for A and B
 
 1. **Add the files.** A: `eigenfaces/subspace.py` with
