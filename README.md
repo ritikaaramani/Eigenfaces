@@ -5,11 +5,28 @@ on accuracy, time, memory and numerical stability.
 
 | Method | Idea | Owner | Status |
 |---|---|---|---|
-| 1 Covariance | eigenvectors of C = XᵀX/(n−1), d × d | A | **temporary stub** |
-| 2 Direct SVD | one-sided Jacobi SVD of X | B | **temporary stub** |
-| 3 Snapshot | eigenvectors of G = XXᵀ, n × n, mapped back | C | done, but uses A's solver (**stub**) |
+| 1 Covariance | eigenvectors of C = XᵀX/(n−1), d × d, with A's subspace iteration | A | done |
+| 2 Direct SVD | one-sided Jacobi SVD of X; XᵀX is never formed | B | done |
+| 3 Snapshot | eigenvectors of G = XXᵀ, n × n, mapped back; uses A's solver | C | done |
 
-While any stub is in use, every table and plot is marked **NOT FINAL**.
+All linear algebra is hand-written; no temporary stubs remain. A table or plot made
+in quick mode is marked **NOT FINAL**.
+
+## Final results
+
+The main table is `results/comparison_table.md`: accuracy at k = 50, time, time big-O,
+peak memory, memory big-O and the measured against the theoretical log-log slopes.
+Every row of every CSV in `results/` has `final = True`. In short:
+
+- All three methods give the same accuracy at every k (the curves overlap exactly).
+  At k = 50, Olivetti scores 91.7% (Euclidean); LFW scores 65.0% with the whitened
+  metric, against a 41.2% majority baseline.
+- Memory follows the theory: Method 1 grows like d² (275 MB at d = 4096).
+- The time to form C or G follows the theoretical slopes; total time does not,
+  because the size-independent work inside each solver iteration dominates at these
+  sizes. `slopes.csv` has every fit.
+- `eckart_young.png` and the validation step's printout: the three methods' subspaces agree to about
+  3e-8 rad, and the reconstruction error matches Eckart–Young.
 
 ## Setup
 
@@ -96,7 +113,11 @@ metrics and the robustness and amplification studies. `environment.json` and
 `comparison_table.md` repeat this list. To run the brief's full settings, put the
 `REDUCED from` values back.
 
-## Hand-off steps for A and B
+## Hand-off steps for A and B (done)
+
+These steps were completed on branch `integrate-final`: A's and B's files are in, the
+SWAP lines point at them, `tests/check_handoff.py` prints `READY`, and the final run
+was made. They are kept for reference, in case a method is ever replaced.
 
 1. **Add the files.** A: `eigenfaces/subspace.py` with
    `top_k_eigh(A, k, tol, max_iter) -> (vals, vecs, n_iter, residuals)` and
@@ -123,10 +144,13 @@ metrics and the robustness and amplification studies. `environment.json` and
 ## Files
 
 ```
-eigenfaces/   config.py  data.py  qr.py  jacobi_eig.py  lsfit.py  snapshot.py
-              recognition.py  shared.py  interfaces.py (stubs and SWAP lines)
+eigenfaces/   config.py  data.py  qr.py  jacobi_eig.py  lsfit.py
+              subspace.py  covariance.py            (A)
+              jacobi_svd.py  direct_svd.py  validation.py   (B)
+              snapshot.py  recognition.py            (C)
+              shared.py  interfaces.py (SWAP lines)
 experiments/  accuracy_vs_k.py  robustness.py  amplification.py
-              benchmark.py  make_table.py  common.py
+              validation_plot.py  benchmark.py  make_table.py  common.py
 tests/        unit tests, and check_handoff.py
 demo.py       run_all.py
 ```
