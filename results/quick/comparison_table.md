@@ -1,14 +1,14 @@
-**NOT FINAL.** Made with temporary np.linalg stubs or in quick mode. Draw no conclusions from these timings or slopes.
+**NOT FINAL.** Made with temporary stubs or in quick mode.
 
 ## Comparison of the three methods
 
-| Method | Olivetti accuracy | LFW accuracy | Time | Time big-O | Peak memory | Memory big-O | Slope vs d: measured / theory | Slope vs n: measured / theory | Iterations or sweeps |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 Covariance | 91.7% ± 0.0% | 50.6% ± 0.9% | 2.7482 s | O(nd²) + O(d²k) per iteration | 44.2 MB | O(d²) | 2.80 / 2 (R² 0.999) | 0.06 / 1 (R² 0.493) | not recorded |
-| 2 Direct SVD | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.0960 s | O(n²d) per sweep | 6.1 MB | O(nd + n²) | 0.87 / 1 (R² 0.990) | 2.09 / 2 (R² 1.000) | not recorded |
-| 3 Snapshot | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.0303 s | O(n²d) + O(n²k) per iteration | 4.3 MB | O(n² + nd) | 0.39 / 1 (R² 0.844) | 2.13 / 2 (R² 1.000) | 1 |
+| Method | Olivetti accuracy | LFW accuracy | Time | Peak memory | Slope vs d: measured / theory | Slope vs n: measured / theory |
+|---|---|---|---|---|---|---|
+| 1 Covariance | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.8288 s | 44.2 MB | 2.64 / 2 | -0.04 / 1 |
+| 2 Direct SVD | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.0356 s | 6.1 MB | 0.82 / 1 | 1.79 / 2 |
+| 3 Snapshot | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.0094 s | 4.3 MB | 0.32 / 1 | 2.04 / 2 |
 
-Accuracy: k = 50, Euclidean 1-NN, mean ± std over seeds. Majority baseline: Olivetti 2.5%, LFW 41.2%. Time, memory and iterations: n = 200, d = 1600, k = 50. Memory is what the method allocates beyond X.
+Accuracy: k = 50, Euclidean 1-NN, mean ± std over seeds. Time and memory: n = 200, d = 1600. Memory is what the method allocates beyond X.
 
 ## Accuracy at k = 50, all metrics
 
@@ -39,4 +39,4 @@ None.
 
 ## Measured on
 
-Intel(R) Core(TM) Ultra 7 256V, 8 cores, 16.8 GB RAM, Windows 11, Python 3.9.2, BLAS: openblas 0.3.23.dev, 1 thread(s); openblas 0.3.27, 1 thread(s), numpy 1.26.4, scipy 1.13.1, scikit-learn 1.6.1, scikit-image 0.24.0, matplotlib 3.9.4
+cpu: Intel64 Family 6 Model 189 Stepping 1, GenuineIntel, cores: 8, ram_gb: 16.8, os: Windows 10.0.26100, python: 3.9.2, numpy: 1.26.4, blas_threads: 1, k: 50, stubs_in_use: ['A: subspace iteration', 'A: Method 1 (covariance PCA)', 'B: Method 2 (direct SVD PCA)'], benchmark: short

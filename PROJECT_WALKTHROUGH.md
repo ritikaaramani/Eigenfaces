@@ -86,14 +86,16 @@ experiments/
                    test matrix, and the eigenfaces picture (C)
   benchmark.py     time and memory as d and n grow (D)
   make_table.py    comparison table, slopes and scaling plots (D)
-tests/             unit tests (58 test functions, 78 test cases) and check_handoff.py
-demo.py            Streamlit live demo
-run_all.py         regenerates every result with one command
-results/           output of the last full (stubbed) run
+tests/             unit tests (45 test functions, 50 test cases) and check_handoff.py (D)
+demo.py            Streamlit live demo (D)
+run_all.py         regenerates every result with one command (D)
+results/           output of the last full (stubbed) run, made before the simplifications
 results/quick/     output of the last --quick run
 README.md          setup, commands, hand-off steps
 DERIVATIONS_C.md   Person C's hand derivations and viva notes
 BASELINE_NUMBERS.txt  quick-mode numbers from before C's code was simplified
+BASELINE_NUMBERS_D.txt  QR, slope-fit, table and benchmark numbers from before D's
+                   code was simplified
 AI_USE_LOG.md      what the AI wrote and what people decided
 Eigenfaces_Project_Architecture.pdf   the team's original design document
 ```
@@ -119,7 +121,12 @@ On branch `simplify-c`, Person C's files were rewritten to be as simple as possi
 one commit per file (`C: simplify ...`). Commits before and after record the baseline
 numbers, the regenerated quick results, `DERIVATIONS_C.md`, and the AI-log entry.
 The quick-mode accuracy, robustness and amplification numbers are **identical**
-before and after (see `BASELINE_NUMBERS.txt`).
+before and after (see `BASELINE_NUMBERS.txt`). It was merged into `main` (PR #1).
+
+On branch `simplify-d`, Person D's files were rewritten the same way (`D: simplify
+...`), after recording `BASELINE_NUMBERS_D.txt`. QR and the slope fit agree with the
+baseline to rounding level (1e-15 and 1e-14), the table accuracies are identical and
+the quick benchmark ran the same sizes. It is open as PR #2 and not merged yet.
 
 ---
 
@@ -162,29 +169,34 @@ infinite, since such a pair is pure rounding error.
 
 ## 5. The numerical core: Householder QR and Jacobi
 
-### 5.1 Householder QR (`qr.py`, owner D)
+### 5.1 Householder QR (`qr.py`, owner D, 46 lines)
 
 Factors Z (m × p, m ≥ p) as Z = QR, with thin Q (m × p) and upper-triangular R. It is
 used by A's subspace iteration (to re-orthonormalise), by `lsfit.py`, and to build the
-synthetic test matrix in `amplification.py`.
+synthetic test matrix in `amplification.py`. Two plain functions:
 
-**Idea:** a reflector H = I − 2vvᵀ/(vᵀv) mirrors space across the plane perpendicular
-to v. For each column, choose v so that H sends the part on and below the diagonal, x,
-onto a multiple of e₁. Then H_p ⋯ H₁ Z = R, so Z = (H₁ ⋯ H_p) R = QR.
+- **`householder_qr(Z)`** makes R. For each column j it takes x, the part on and below
+  the diagonal, and the mirror H = I − 2vvᵀ (‖v‖ = 1) that sends x onto a multiple of
+  e₁. Then H_p ⋯ H₁ Z = R, so Z = (H₁ ⋯ H_p) R = QR.
+- **`build_q(mirrors, m, dtype)`** makes Q = H₁ ⋯ H_p times the first p columns of I.
+  The product acts right to left, so H_p is applied first (`reversed`).
 
 Details that matter:
 
-- **Sign choice without `np.sign`:** v = x + s‖x‖e₁ with s = sign(x₁). That adds two
-  numbers of the same sign, so no digits are lost to cancellation. `np.sign(0) = 0`
-  would give v = x, which reflects x to −x and creates no zeros.
-- **Zero column:** already reduced, so it uses H = I. This also avoids dividing by
-  vᵀv = 0.
-- **Scaling:** x is divided by its largest entry before squaring, to avoid
-  overflow and underflow.
+- **Sign choice without `np.sign`:** v = x + s‖x‖e₁ with `s = 1.0 if x[0] >= 0 else
+  -1.0`. That adds two numbers of the same sign, so no digits are lost to
+  cancellation. `np.sign(0) = 0` would give v = x, which reflects x to −x and creates
+  no zeros. A test shows this on x = (0, 3, 4).
+- **Zero column:** ‖x‖ = 0 means there is nothing to zero out, so H = I. This also
+  avoids dividing by vᵀv = 0.
 - **Never form H:** HB = B − 2v(vᵀB) costs O(mp) per column, whereas the m × m
   matrix would cost O(m²p).
-- **Q** is built by applying the reflectors in reverse to the first p columns of I.
-- **dtype is preserved**, since the float32 study depends on it.
+- The entries below the diagonal are set to exactly 0 (rounding leaves about 1e-16).
+- **dtype is preserved** (float32 stays float32).
+
+Dropped on purpose for simplicity: the old scaling of x by its largest entry (so
+values around 1e-200 now underflow and count as a zero column, which cannot happen
+with face data) and the input checks.
 
 Cost: O(mp²) time, O(mp) memory.
 
@@ -226,9 +238,8 @@ Cost: O(p³) per sweep, usually 5–10 sweeps. Memory O(p²).
 (`data.py`, owner C, 154 lines)
 
 **A dataset is a `SimpleNamespace`**, a plain box of named fields: `name`, `images`
-(n × h × w), `X` (n × d), `labels`, `people`, `native_shape`. D's demo, benchmark and
-hand-off checker use `faces.X`, `faces.images` and so on, so this keeps them working
-without a class.
+(n × h × w), `X` (n × d), `labels`, `people`, `native_shape`. D's demo and benchmark
+use `faces.X`, `faces.images` and so on, so this keeps them working without a class.
 
 ### Loading
 
@@ -484,75 +495,116 @@ What this shows:
 
 ## 10. Benchmark, slope fitting and the comparison table
 
-(owner D; unchanged)
+(owner D; simplified on `simplify-d`)
 
-### 10.1 Slope fitting (`lsfit.py`)
+### 10.1 Slope fitting (`lsfit.py`, 30 lines)
 
-Fit log t = a + b·log(size) by least squares **using our own Householder QR and
-back-substitution**: Rb = Qᵀy, which avoids forming AᵀA (whose condition number is
-the square of A's). It returns slope, intercept, residuals and R², and is tested
-against `np.polyfit`.
+Fit log t = intercept + slope · log(size) by least squares. If t = c · sizeᵇ, the
+slope is the exponent b, so it can be compared with the big-O analysis.
 
-### 10.2 Benchmark (`benchmark.py`)
+- **`back_substitution(R, y)`** solves Rb = y from the last row up:
+  bᵢ = (yᵢ − Σ_{j>i} Rᵢⱼbⱼ) / Rᵢᵢ. Cost O(p²).
+- **`fit_loglog(sizes, times)`** builds A = [1, log size], factors A = QR **with our
+  own Householder QR**, and solves Rb = Qᵀy. This avoids forming AᵀA, whose condition
+  number is the square of A's. It returns the tuple
+  `(slope, intercept, residuals, r2)`, with R² = 1 − Σ residual² / Σ (y − ȳ)².
+
+It has no input checks. The tests compare it with `np.linalg.solve` and `np.polyfit`.
+
+### 10.2 Benchmark (`benchmark.py`, 141 lines)
 
 - **d sweep:** Olivetti resized to each side in `SCALING_SIDES`, n fixed at 200.
+  Upsampled sizes are fine here, because only time and memory are measured.
 - **n sweep:** LFW, n ∈ {100 … 1200}, d = 2914.
-- k = 50, **one BLAS thread** for every method.
-- Median of 5 timed fits after a warm-up. The `form`/`solve` stages are timed
-  separately. Peak memory comes from a separate `tracemalloc` run.
-- **Memory guard:** sizes needing more than 60% of free RAM are skipped and recorded.
-- While stubs remain, it runs the **short** version automatically.
+- k = 50 and **one BLAS thread** (`threadpool_limits`) for every method. A method
+  returning fewer than k columns is an error here, so timings stay comparable.
+- **`time_fit`:** one warm-up fit, then the median of `BENCH_REPEATS` fits with
+  `time.perf_counter`. It also takes the median of the `form` and `solve` stage times
+  and the iteration count that each method records through `shared.py`.
+- **`peak_memory_mb`:** a separate `tracemalloc` run, because tracemalloc slows the
+  code down.
+- **`memory_guard(method, n, d)`:** estimates the bytes needed (8 · (4nd + 2n²), plus
+  8 · 5d² for Method 1's d × d matrices). If that is above `MEMORY_FRACTION` (60%) of
+  the free RAM, it returns the reason, and the size is recorded as skipped.
+- `environment.json` is short: CPU, cores, RAM, OS, Python and NumPy versions, BLAS
+  threads, k and the stubs in use.
+- While stubs remain (or with `--quick`), it runs the **short** version.
 
-### 10.3 The comparison table (`make_table.py`)
+### 10.3 The comparison table (`make_table.py`, 182 lines)
 
-This builds `comparison_table.md`, `slopes.csv`, `scaling.png` and `stages.png`. In
-the committed quick table, all three methods give the same accuracy, as they should.
-The measured n slopes for Methods 2 and 3 are close to the theoretical 2. The d slope
-of Method 3 is flattened at small d by the fixed n × n solve. `slopes.csv` reports
-each stage separately, so these effects can be explained.
+Made only from saved results (`accuracy_vs_k.csv`, `benchmark.csv`,
+`environment.json`):
+
+- **`slopes.csv`:** one fit per sweep, method and part (`total`, `form`, `solve`). Only
+  `total` is compared with the theory (2, 1, 1 against d; 1, 2, 2 against n); the
+  stages explain any difference.
+- **`comparison_table.md`:** the main table (accuracy at k = 50 for Olivetti and LFW,
+  time and peak memory at the largest d that every method ran, measured / theoretical
+  slope against d and n). Then accuracy for every metric with the majority baseline
+  and LFW balanced accuracy, the skipped sizes, and the machine.
+- **`scaling.png`:** log-log time against d and n, measured dots and fitted lines.
+- **`stages.png`:** form and solve times for Methods 1 and 3.
+- The output is marked final only if the code is final **and** every saved row says
+  `final`, so old stub numbers can never become final.
+
+In the committed quick table, all three methods give the same accuracy, as they
+should. The n slopes of Methods 2 and 3 are close to the theoretical 2. The d slope
+of Method 3 is flattened at small d by the fixed n × n solve, which `stages.png`
+shows. These are stub timings: NOT FINAL.
 
 ---
 
 ## 11. Delivery: demo, `run_all`, hand-off checker
 
-### `demo.py` (Streamlit, owner D)
+### `demo.py` (Streamlit, owner D, 101 lines)
 
-`python -m streamlit run demo.py`. You pick a dataset, a person, a test photo, a
-metric and optional damage (via `robustness.corrupt`). The page shows the top 5
-matches with distances and the eigenfaces. It fits snapshot PCA once per dataset on
-training images only, and shows a banner while stubs are in use.
+`python -m streamlit run demo.py`. You pick a dataset, a person, one of their test
+photos, a metric and optional damage (`robustness.corrupt`). The page shows the photo,
+its reconstruction μ + Wz from the 50 eigenfaces, the top 5 training matches with
+their distances, a correct/wrong verdict from 1-NN, and the mean face with 11
+eigenfaces. `prepare(dataset)` fits snapshot PCA on the **training images only** and
+keeps the result in `st.session_state`, so the fit runs once per dataset. A NOT FINAL
+banner is shown while stubs are in use.
 
-### `run_all.py` (owner D)
+### `run_all.py` (owner D, 40 lines)
 
-One command regenerates everything, in **7 steps**:
+One command regenerates everything. It is a plain list of 7 commands:
 
 1. unit tests
 2. sample faces and split checks (`eigenfaces.data`)
 3. accuracy against k
 4. robustness
-5. 1/σ amplification, which now also saves the eigenfaces picture
+5. 1/σ amplification, which also saves the eigenfaces picture
 6. benchmark
 7. comparison table and plots
 
-Each step runs in its own process, and the run stops at the first failure.
-`--quick` uses 2 seeds, k ∈ {5, 20, 50} and short benchmark sizes, and writes to
-`results/quick/`.
+Each step runs in its own process (`subprocess.run` with the same Python), and the
+run stops at the first failure. `--quick` is passed through (2 seeds, k ∈ {5, 20, 50},
+short benchmark sizes, output in `results/quick/`). The last line says `final`, or
+`NOT FINAL` with the stubs in use and/or quick mode.
 
-**Known issue:** step 1 currently fails on this machine because of D's test
-`test_handoff.py::test_correct_code_passes`. The Method 1 stub keeps 12 components
-where the test expects 11. It fails on `main` too, before C's changes, and it stops
-`run_all.py` at step 1, so the other steps have to be run one by one until D fixes it.
+### `tests/check_handoff.py` (owner D, 156 lines)
 
-### `tests/check_handoff.py` (owner D)
+Run it after A or B change a SWAP line. Stubs are reported as `STUB`; every real part
+is checked and gets `PASS` or one `FAIL` line per problem. Exit codes: 0 = ready,
+1 = a problem, 2 = nothing wrong, but a stub is still in use.
 
-Run it after A or B change a SWAP line. It checks the plugged-in code against the
-agreed interface and `np.linalg`, and prints a readable `FAIL` line per problem. It
-exits with 0 (`READY`), 1 (something wrong) or 2 (nothing wrong, stub remains).
+- **Banned calls:** a plain text search of the file for `np.linalg`, `numpy.linalg`,
+  scipy, sklearn, `np.sign` and `polyfit`, ignoring `#` comments.
+- **`top_k_eigh`:** on a seeded 30 × 30 symmetric matrix, k = 5: values sorted largest
+  first and equal to `np.linalg.eigh`'s, vectors orthonormal and spanning the same
+  space (‖VVᵀ − UUᵀ‖, which ignores signs).
+- **Each `pca_fit`:** returns (μ, W, λ) with μ the mean row, W d × r with **r read from
+  `W.shape[1]`** (the interface allows r ≤ k), orthonormal columns, λ = σ²/(n−1) and
+  the same subspace as `np.linalg.svd`. It runs on a normal case and on k = 20 with
+  12 rows (rank 11).
+- **Method 2 only:** on the synthetic matrix with σ down to 1e-9, the trailing
+  singular values must be recovered to 0.1%. Forming XᵀX squares the condition
+  number, so σ² = 1e-18 is lost below its rounding error; this catches a Method 2
+  that is secretly Method 1.
 
-It checks the source for banned calls, and checks shapes, dtypes, sorting,
-orthonormality, agreement with `np.linalg` on random data and real faces, float32,
-k near n, rank deficiency, `max_iter`, λ scale, and timing/iteration records. For B
-it also checks that tiny singular values are kept, which only a true SVD can do.
+Dropped in the simplification: the float32, `max_iter`, k-near-n and
+residual-honesty checks of the solver, and the timing-record checks.
 
 ---
 
@@ -563,20 +615,19 @@ it also checks that tiny singular values are kept, which only a true SVD can do.
 2. Swap the three lines at the bottom of `interfaces.py`.
 3. Run `python tests/check_handoff.py` until it says `READY`, then
    `python -m pytest tests`.
-4. **D** fixes `test_correct_code_passes` so that `run_all.py` gets past step 1.
-5. Rehearse with `python run_all.py --quick`. Check how long the k = 150 fits take.
-6. **Final run:** `python run_all.py`. Confirm it prints the "final" line, that no
+4. Rehearse with `python run_all.py --quick`. Check how long the k = 150 fits take.
+5. **Final run:** `python run_all.py`. Confirm it prints the "final" line, that no
    file in `results/` says NOT FINAL, and that both datasets print `Curves overlap.`
-7. A and B add their own entries to `AI_USE_LOG.md`.
-8. Re-read the trends in §9–10 against the **final** numbers before writing anything
+6. A and B add their own entries to `AI_USE_LOG.md`.
+7. Re-read the trends in §9–10 against the **final** numbers before writing anything
    up.
 
 ---
 
 ## 13. Tests
 
-`python -m pytest tests` runs 58 test functions (78 test cases with
-parametrisation), in about 15 s:
+`python -m pytest tests` runs 45 test functions (50 test cases with
+parametrisation), in a few seconds:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -585,13 +636,13 @@ parametrisation), in about 15 s:
 | `test_snapshot.py` (C) | 5 | same subspace as `np.linalg.svd` (compares WWᵀ, since signs flip); λ = σ²/(n−1); unit-length columns; μ; k capped at n−1 |
 | `test_recognition.py` (C) | 6 | hand-checked 3-4-5 example; whitened scaling; projection; agrees with sklearn KNN; zero vector gives no NaN; balanced accuracy |
 | `test_experiments.py` | 4 | each damage kind; occlusion area; component errors; the overlap `FLAG` check |
-| `test_qr.py` (D) | 10 | vs `np.linalg.qr`, zero columns, rank deficiency, scaling, float32 |
-| `test_lsfit.py` (D) | 5 | back-substitution, vs numpy/`np.polyfit`, exact power law, bad input |
-| `test_benchmark.py` (D) | 9 | measurement, memory estimate, skipping, stages, slopes, table, CSV `final` flag |
-| `test_handoff.py` (D) | 7 | the checker catches deliberately broken code |
-| `test_demo.py` (D) | 2 | nearest matches agree with 1-NN; demo controls |
+| `test_qr.py` (D) | 4 | vs `np.linalg.qr` (3 shapes); zero column and first entry 0; `np.sign` breaks the mirror on x = (0, 3, 4); float32 kept and input unchanged |
+| `test_lsfit.py` (D) | 3 | back-substitution vs `np.linalg.solve`; exact power law; noisy fit vs `np.polyfit` (slope, intercept, residuals, R²) |
+| `test_benchmark.py` (D) | 5 | every method measured; tracemalloc sees a known 8 MB; skipped sizes recorded; slopes recover the theory; the table uses k = 50 and lists skipped sizes |
+| `test_handoff.py` (D) | 6 | the stubs pass; a broken solver and broken methods are caught; a stand-in that forms XᵀX is caught; banned calls found; exit code 2 while stubs remain |
+| `test_demo.py` (D) | 2 | the page runs with every metric and damage kind; LFW works |
 
-All pass except D's `test_correct_code_passes` (see §11).
+All pass.
 
 ---
 
@@ -603,9 +654,10 @@ From `AI_USE_LOG.md`:
 and experiments; the 30% per-person test split; the 62 × 47 LFW size; **not
 re-orthonormalising** snapshot W; k = 50 as the headline, with the best k called only
 a trend; balanced accuracy and the majority baseline on LFW; theoretical slopes 2, 1,
-1 (d) and 1, 2, 2 (n). Person C also decided that their code should favour
+1 (d) and 1, 2, 2 (n). Persons C and D also decided that their code should favour
 **simplicity over efficiency and robustness**, so that every line can be defended in
-the viva.
+the viva. For D that meant dropping QR's scaling and input checks and several
+hand-off checks, but keeping the check that Method 2 recovers tiny singular values.
 
 **Suggested by the AI and approved by the student:** slope 2 for Method 1 instead of
 the PDF's "2–3"; returning fewer than k columns with a warning; the floor on the
@@ -618,14 +670,16 @@ sizes, the 60% memory limit, one BLAS thread, black rectangles for occlusion.
 **How the output was checked:** unit tests against `np.linalg`, `np.polyfit` and
 sklearn; the `np.sign` bug introduced on purpose to confirm the Jacobi test catches
 it; the simplified C code compared with `BASELINE_NUMBERS.txt`, with identical
-accuracy, robustness and amplification numbers and identical splits.
+accuracy, robustness and amplification numbers and identical splits; the simplified
+D code compared with `BASELINE_NUMBERS_D.txt` (QR to 1e-15, slope fits to 1e-14 on the
+same saved timings, identical table accuracies, the same benchmark sizes).
 
 ---
 
 ## 15. Likely viva questions
 
 Person C's full list, with derivations, is in `DERIVATIONS_C.md` §6. The lines to be
-able to explain, in reading order:
+able to explain, in reading order (C's files first, then D's):
 
 | File | Lines |
 |---|---|
@@ -636,6 +690,13 @@ able to explain, in reading order:
 | `accuracy_vs_k.py` | `:33` fit once at max k; `:39` first k columns; `:82` the 0.5% overlap check |
 | `robustness.py` | `:28` noise; `:41` the occlusion loop; `:76` fit on clean images only |
 | `amplification.py` | `:46` the error of eigenface i; `:64` σ₁/σᵢ; `:70` the theory line |
+| `qr.py` (D) | `:25` the sign without `np.sign`; `:30` HB = B − 2v(vᵀB) without forming H; `:42` apply the mirrors in reverse for Q |
+| `lsfit.py` (D) | `:24` A = [1, log size]; `:26` solve Rb = Qᵀy (no AᵀA); `:14` back-substitution |
+| `benchmark.py` (D) | `:54` the warm-up fit; `:63` the median time; `:43` Method 1's d × d memory |
+| `make_table.py` (D) | `:22` the theoretical slopes; `:95` compare at the largest d all methods ran; `:168` final only if the saved rows are final |
+| `check_handoff.py` (D) | `:73` r from `W.shape[1]`; `:38` subspaces compared without signs; `:104` tiny σ catch a hidden XᵀX |
+| `demo.py` (D) | `:22` fit on training images only; `:88` reconstruction μ + Wz; `:91` the 1-NN decision |
+| `run_all.py` (D) | `:33` each step in its own process; `:34` stop at the first failure; `:37` final or NOT FINAL |
 
 **Why does snapshot PCA give the same eigenfaces as covariance PCA?**
 If Gv = σ²v then XcᵀXc(Xcᵀv) = σ²(Xcᵀv). Normalise by ‖Xcᵀv‖ = σ.

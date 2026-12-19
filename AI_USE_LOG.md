@@ -69,6 +69,30 @@ big-O cost, and no defensive checks beyond those that matter mathematically.
   after the rewrite are identical (`BASELINE_NUMBERS.txt`); the splits were compared
   row by row with the old code; the Jacobi test was confirmed to fail with `np.sign`.
 
+simplify-d
+## 2026-12-18: Claude rewrote Person D's files for simplicity
+
+Tool: Claude Code (Claude Opus 5.5), on branch `simplify-d`. At the student's request
+Claude rewrote Person D's files to be as simple as possible, so that every line can
+be explained in the viva: plain functions (no classes, decorators or lambdas), short
+docstrings with the formula and big-O cost. No file outside D's was edited.
+
+- Rewritten: `qr.py`, `lsfit.py`, `benchmark.py`, `make_table.py`, `demo.py`,
+  `run_all.py`, `tests/check_handoff.py`, and the tests `test_qr.py`,
+  `test_lsfit.py`, `test_benchmark.py`, `test_handoff.py`, `test_demo.py`; also
+  `README.md`.
+- Dropped on purpose: QR's scaling by the largest entry and its input checks; the
+  hand-off checker's AST scan (now a plain text search) and its float32, max_iter
+  and residual checks.
+- Fixed: `test_correct_code_passes` now reads the number of columns r from
+  `W.shape[1]`, as the interface allows r <= k, instead of expecting exactly 11.
+- How it was checked: `BASELINE_NUMBERS_D.txt` was recorded before any edit. After
+  the rewrite the QR diagonals and errors agree to 1e-15, the lsfit slopes,
+  intercepts and R^2 on the saved timings to 1e-14, the table accuracies are
+  identical, and the quick benchmark ran the same sizes. All tests pass,
+  `python run_all.py --quick` runs to the end (NOT FINAL: stubs), the banned-call
+  search finds nothing in `qr.py` and `lsfit.py`, and the demo starts without errors.
+
 ## 2026-12-17 to 2026-12-18: Person B (Method 2 — Direct SVD & Validation)
 
 Tool: Gemini, on branch `simplify-b`.
@@ -78,10 +102,15 @@ Tool: Gemini, on branch `simplify-b`.
 - **Files added/edited:** `eigenfaces/jacobi_svd.py`, `eigenfaces/direct_svd.py`, `eigenfaces/validation.py`, `experiments/validation_plot.py`, and the `pca_svd` swap line in `eigenfaces/interfaces.py`.
 - **How it was checked:** Verified all Part B checks pass in `python tests/check_handoff.py` and ran `python -m pytest tests`.  
 
+
 ## To be completed by the students
 
 | Date | Who | What I reviewed, changed or can explain |
 |---|---|---|
 | 2026-12-18 | Person C | reviewed all rewritten C files line by line; can explain the study-order lines in each file |
+simplify-d
+| 2026-12-18 | Person D | |
+
 | 2026-12-18 | Person B | implemented and verified `jacobi_svd.py`, `direct_svd.py`, `validation.py`, and `validation_plot.py` against `check_handoff.py` and `pytest` |
+
 | | | |

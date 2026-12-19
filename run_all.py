@@ -3,65 +3,38 @@
     python run_all.py            full run, saved in results/
     python run_all.py --quick    short check that everything works, in results/quick/
 
-Each step runs in its own process, so no step can affect another one's timing,
-memory or warning settings. The run stops at the first step that fails.
+Each step runs in its own Python process, so no step can change another one's
+timings, memory or warning settings. The run stops at the first step that fails.
 """
 
 import subprocess
 import sys
 from pathlib import Path
-from time import perf_counter
 
-from eigenfaces import config, interfaces
+from eigenfaces import interfaces
 
-ROOT = Path(__file__).resolve().parent
+QUICK = ["--quick"] if "--quick" in sys.argv else []
+OUT = "results/quick" if QUICK else "results"
+ROOT = Path(__file__).resolve().parent         # run every step from the project folder
 
+COMMANDS = [
+    ["-m", "pytest", "tests", "-q"],
+    ["-m", "eigenfaces.data", OUT],                     # sample faces, split checks
+    ["-m", "experiments.accuracy_vs_k", *QUICK],
+    ["-m", "experiments.robustness", *QUICK],
+    ["-m", "experiments.amplification", *QUICK],
+    ["-m", "experiments.benchmark", *QUICK],
+    ["-m", "experiments.make_table", *QUICK],
+]
 
-def steps(quick):
-    out = ROOT / config.RESULTS_DIR / ("quick" if quick else "")
-    flag = ["--quick"] if quick else []
-    return [
-        ("Unit tests", ["-m", "pytest", "tests", "-q"]),
-        ("Sample faces and split checks", ["-m", "eigenfaces.data", str(out)]),
-        ("Accuracy against k", ["-m", "experiments.accuracy_vs_k", *flag]),
-        ("Robustness", ["-m", "experiments.robustness", *flag]),
-        ("1/sigma amplification", ["-m", "experiments.amplification", *flag]),
-        ("Benchmark", ["-m", "experiments.benchmark", *flag]),
-        ("Comparison table and plots", ["-m", "experiments.make_table", *flag]),
-    ]
+for number, command in enumerate(COMMANDS, 1):
+    print(f"\n===== step {number} of {len(COMMANDS)}: {' '.join(command)} =====", flush=True)
+    # sys.executable is this same Python, so the .venv is used for every step.
+    if subprocess.run([sys.executable, *command], cwd=ROOT).returncode != 0:
+        sys.exit(f"STOPPED: step {number} failed. Later results were not updated.")
 
-
-def report_status(quick):
-    stubs = interfaces.stubs_in_use()
-    if stubs:
-        print("*** TEMPORARY STUBS STILL IN USE. ALL RESULTS ARE NOT FINAL:")
-        for s in stubs:
-            print(f"***   {s}")
-    if quick:
-        print("*** QUICK MODE. ALL RESULTS ARE NOT FINAL.")
-    if not stubs and not quick:
-        print("No stubs in use, full run: these results are final.")
-
-
-def main():
-    if set(sys.argv[1:]) - {"--quick"}:
-        sys.exit(__doc__)
-    quick = "--quick" in sys.argv
-    report_status(quick)
-    begin = perf_counter()
-    todo = steps(quick)
-    for number, (name, command) in enumerate(todo, 1):
-        print(f"\n===== {number}/{len(todo)} {name} =====", flush=True)
-        start = perf_counter()
-        code = subprocess.run([sys.executable, *command], cwd=ROOT).returncode
-        if code:
-            sys.exit(f"\nSTOPPED: step '{name}' failed (exit code {code}). "
-                     "Results from later steps were not updated.")
-        print(f"----- done in {perf_counter() - start:.0f}s", flush=True)
-    print(f"\nFinished in {(perf_counter() - begin) / 60:.1f} minutes. "
-          f"Results are in {ROOT / config.RESULTS_DIR / ('quick' if quick else '')}")
-    report_status(quick)
-
-
-if __name__ == "__main__":
-    main()
+stubs = interfaces.stubs_in_use()
+if stubs or QUICK:
+    print("\nNOT FINAL:", "; ".join(stubs) or "", "(quick mode)" if QUICK else "")
+else:
+    print("\nfinal: no stubs in use, full run.")
