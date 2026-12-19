@@ -23,6 +23,7 @@ COMMANDS = [
     ["-m", "experiments.accuracy_vs_k", *QUICK],
     ["-m", "experiments.robustness", *QUICK],
     ["-m", "experiments.amplification", *QUICK],
+    ["-m", "experiments.stability", *QUICK],              # A: kappa, rank, float32
     ["-m", "experiments.benchmark", *QUICK],
     ["-m", "experiments.make_table", *QUICK],
 ]
