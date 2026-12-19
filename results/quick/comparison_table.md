@@ -4,9 +4,9 @@
 
 | Method | Olivetti accuracy | LFW accuracy | Time | Peak memory | Slope vs d: measured / theory | Slope vs n: measured / theory |
 |---|---|---|---|---|---|---|
-| 1 Covariance | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.8288 s | 44.2 MB | 2.64 / 2 | -0.04 / 1 |
-| 2 Direct SVD | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.0356 s | 6.1 MB | 0.82 / 1 | 1.79 / 2 |
-| 3 Snapshot | 91.7% ± 0.0% | 50.6% ± 0.9% | 0.0094 s | 4.3 MB | 0.32 / 1 | 2.04 / 2 |
+| 1 Covariance | 91.7% ± 0.0% | 50.6% ± 0.9% | 10.7635 s | 43.5 MB | 0.66 / 2 | -0.32 / 1 |
+| 2 Direct SVD | 91.7% ± 0.0% | 50.6% ± 0.9% | 20.9381 s | 16.0 MB | 1.37 / 1 | 2.88 / 2 |
+| 3 Snapshot | 91.7% ± 0.0% | 50.6% ± 0.9% | 4.0392 s | 4.3 MB | 0.17 / 1 | 0.04 / 2 |
 
 Accuracy: k = 50, Euclidean 1-NN, mean ± std over seeds. Time and memory: n = 200, d = 1600. Memory is what the method allocates beyond X.
 
@@ -39,4 +39,4 @@ None.
 
 ## Measured on
 
-cpu: Intel64 Family 6 Model 189 Stepping 1, GenuineIntel, cores: 8, ram_gb: 16.8, os: Windows 10.0.26100, python: 3.9.2, numpy: 1.26.4, blas_threads: 1, k: 50, stubs_in_use: ['A: subspace iteration', 'A: Method 1 (covariance PCA)', 'B: Method 2 (direct SVD PCA)'], benchmark: short
+cpu: Intel64 Family 6 Model 189 Stepping 1, GenuineIntel, cores: 8, ram_gb: 16.8, os: Windows 10.0.26100, python: 3.9.2, numpy: 1.26.4, blas_threads: 1, k: 50, stubs_in_use: [], benchmark: short
