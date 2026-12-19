@@ -120,6 +120,13 @@ was a false alarm) and updated the exit-code test for the no-stub case. With Rit
 approval it reduced the run settings for time; every reduction is listed in the README.
 `check_handoff.py` prints READY; 50 tests pass.
 
+## 2026-12-19: HANDOVER.md written (Claude Code, at Ritika's request)
+
+Claude merged B's latest `simplify-b` changes into `integrate-final` (two conflicts
+resolved without changing code) and wrote `HANDOVER.md`: the status of the final run,
+the steps and commands to finish it, three code changes still to be made, known
+issues, open team items and the reduced settings. No Python or tests were run for this.
+
 ## To be completed by the students
 
 | Date | Who | What I reviewed, changed or can explain |
