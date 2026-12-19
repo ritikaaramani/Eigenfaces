@@ -1,14 +1,15 @@
-"""Running Part B validation: sklearn check and Eckart-Young reconstruction plot (owner: B)."""
+"""Run Part B validation: cross-method principal angles & Eckart-Young plot (owner: B)."""
 
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
+from eigenfaces import interfaces, snapshot
 from eigenfaces.data import checked_split, load_olivetti
-from eigenfaces.direct_svd import pca_svd
-from eigenfaces.validation import eckart_young_errors, validate_against_sklearn
+from eigenfaces.validation import eckart_young_errors, principal_angles
 
 
 def main():
@@ -19,17 +20,32 @@ def main():
     train, _ = checked_split(faces, seed=0)
     X_train = faces.X[train]
 
-    # small-case check against sklearn PCA
-    max_angle, max_eig_diff = validate_against_sklearn(X_train[:60], pca_svd, k=10)
-    print(f"vs sklearn (n=60, k=10): max principal angle = {max_angle:.2e} rad, "
-          f"max eigenvalue diff = {max_eig_diff:.2e}")
+    # Cross-method validation: principal angles between Methods 1, 2, and 3
+    k_val = 20
+    X_small = X_train[:80]  # small subset so Method 1 + 2 + 3 run quickly
+
+    _, W1, lam1 = interfaces.pca_covariance(X_small, k_val)
+    _, W2, lam2 = interfaces.pca_svd(X_small, k_val)
+    _, W3, lam3 = snapshot.pca_fit(X_small, k_val)
+
+    ang_12 = float(np.max(principal_angles(W1, W2)))
+    ang_23 = float(np.max(principal_angles(W2, W3)))
+    ang_13 = float(np.max(principal_angles(W1, W3)))
+
+    print(f"Cross-method principal angles (n=80, k={k_val}):")
+    print(f"  Method 1 (Covariance) vs Method 2 (Direct SVD): max angle = {ang_12:.2e} rad")
+    print(f"  Method 2 (Direct SVD) vs Method 3 (Snapshot)  : max angle = {ang_23:.2e} rad")
+    print(f"  Method 1 (Covariance) vs Method 3 (Snapshot)  : max angle = {ang_13:.2e} rad")
+    print(f"  Max eigenvalue diff (M1 vs M2): {float(np.max(np.abs(lam1 - lam2))):.2e}")
+    print(f"  Max eigenvalue diff (M2 vs M3): {float(np.max(np.abs(lam2 - lam3))):.2e}")
 
     # Eckart-Young measured vs theoretical reconstruction error
     k_values = [5, 10, 20, 30, 50, 75, 100]
     measured, theoretical = eckart_young_errors(X_train, k_values)
 
+    print("\nEckart-Young reconstruction error (Olivetti):")
     for k, m, t in zip(k_values, measured, theoretical):
-        print(f"k={k:3d}: measured={m:.4f}, theoretical={t:.4f}, diff={abs(m - t):.2e}")
+        print(f"  k={k:3d}: measured={m:.4f}, theoretical={t:.4f}, diff={abs(m - t):.2e}")
 
     plt.figure(figsize=(6, 4))
     plt.plot(k_values, theoretical, "k-", linewidth=2, label="Theoretical (Eckart-Young)")
@@ -44,7 +60,7 @@ def main():
     plot_path = out / "eckart_young.png"
     plt.savefig(plot_path, dpi=150)
     plt.close()
-    print(f"Saved plot to {plot_path}")
+    print(f"\nSaved plot to {plot_path}")
 
 
 if __name__ == "__main__":
