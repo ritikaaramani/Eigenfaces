@@ -1,9 +1,12 @@
 # AI use log
 
 Tool: Claude Code (model: Claude Opus 5.5), December 2026. The Claude Code entries cover
-parts C and D only. A's and B's code is now integrated (branch `integrate-final`); A and B
-must add their own entries describing their own AI use. B's entry is below; A's is still
-missing.
+the first versions of parts C and D, their simplification, and the integration and
+final run on branch `integrate-final`. A's code (`subspace.py`, `covariance.py`,
+`experiments/stability.py`) and B's code (`jacobi_svd.py`, `direct_svd.py`,
+`validation.py`, `experiments/validation_plot.py`) were written by A and B and are
+integrated; Claude did not change their maths. B's own entry is below. A's entry is a
+placeholder that A must fill in.
 
 ## What the AI wrote
 
@@ -47,9 +50,11 @@ the memory limit, one BLAS thread, and black rectangles for occlusion.
 - It rehearsed adding A's and B's code in a scratch copy, with throwaway stand-ins.
 - All numbers come from real runs. None were typed in by hand.
 
-## Not final yet
+## Final results
 
-Results made while the `np.linalg` stubs are in use are marked NOT FINAL.
+No temporary `np.linalg` stubs remain; they were deleted on 2026-12-19. Every CSV in
+`results/` (not `results/quick/`) was made with the real code of all four parts and
+has `final = True`. They use reduced settings for runtime, listed in the README.
 
 ## 2026-12-18: Claude rewrote Person C's files for simplicity; Niladri reviewed every line
 
@@ -127,11 +132,39 @@ resolved without changing code) and wrote `HANDOVER.md`: the status of the final
 the steps and commands to finish it, three code changes still to be made, known
 issues, open team items and the reduced settings. No Python or tests were run for this.
 
+## TO BE COMPLETED BY A: Person A (Method 1, subspace iteration, stability)
+
+> **Placeholder, not yet written.** To be completed by A: how AI was used in
+> `subspace.py`, `covariance.py` and `experiments/stability.py` (which tools, for
+> what, and how the output was checked). Nothing here has been filled in on A's
+> behalf.
+
+## 2026-12-19: final run, clean-up and stability merge (Claude Code, at Niladri's request)
+
+On branch `integrate-final`, Claude:
+
+- made the three code changes listed in `HANDOVER.md` (the benchmark saves each row as
+  it goes, the big-O columns are back in the table, `run_all.py` runs B's validation);
+- ran the final benchmark, comparison table and validation plot, and checked that
+  Method 2 needed 14 sweeps on the full LFW training set;
+- deleted the unused `np.linalg` stubs from `interfaces.py` (the hand-off tests now
+  carry their own `np.linalg` references); fixed two comments; made
+  `validation_plot.py` save `results/validation.csv`; added sklearn PCA tests for
+  Methods 1 and 3; updated README, `requirements.txt` (Python 3.11.0),
+  `PROJECT_WALKTHROUGH.md` and `PROJECT_STATUS.md`;
+- merged A's branch `stability-a` (one conflict in `run_all.py`, both lines kept),
+  ran `experiments/stability.py` in full, and described its results in the docs.
+
+It did not change A's or B's maths. Checked by: `check_handoff.py` (READY),
+`pytest` (56 passed), and every `results/` CSV having `final = True`. All numbers come
+from real runs.
+
 ## To be completed by the students
 
 | Date | Who | What I reviewed, changed or can explain |
 |---|---|---|
 | 2026-12-18 | Person C | reviewed all rewritten C files line by line; can explain the study-order lines in each file |
+| | Person A | *to be completed by A* |
 | 2026-12-18 | Person B | implemented and verified `jacobi_svd.py`, `direct_svd.py`, `validation.py`, and `validation_plot.py` against `check_handoff.py` and `pytest` |
 | 2026-12-18 | Person D | |
 | December 2026 | Ritika (D) | Used a separate Claude chat (claude.ai, not Claude Code) for planning the work, writing the prompts given to Claude Code, checking Claude Code's output, and explaining the brief |
