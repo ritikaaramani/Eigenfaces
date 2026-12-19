@@ -1,0 +1,4 @@
+method_a,method_b,n,k,max_angle_rad,max_eigenvalue_diff,final
+covariance,svd,80,20,2.9802322387695312e-08,3.907985046680551e-13,True
+svd,snapshot,80,20,3.332000937312528e-08,4.014566457044566e-13,True
+covariance,snapshot,80,20,2.9802322387695312e-08,1.4210854715202004e-14,True

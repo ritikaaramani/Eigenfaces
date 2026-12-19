@@ -5,11 +5,11 @@ the way it does. Use it to prepare for the viva, to review the code, or to get a
 teammate up to speed. For Person C's maths in full (derivations, costs, viva
 answers), see `DERIVATIONS_C.md`.
 
-> **Status: NOT FINAL.** Parts C and D are complete. Parts A (subspace iteration and
-> Method 1) and B (one-sided Jacobi SVD and Method 2) are still covered by temporary
-> `np.linalg` stubs. Every number in this document comes from a run that used those
-> stubs, so it shows that the pipeline works, but it is not a result we can report.
-> Section 12 lists what is still missing.
+> **Status: final (reduced settings).** All four parts are integrated on branch
+> `integrate-final`: A's subspace iteration and Method 1, B's Jacobi SVD, Method 2 and
+> validation, C's and D's code. No temporary stubs remain. The numbers in §9–10 come
+> from the final run in `results/` (3 seeds, k up to 50, smaller benchmark sizes; see
+> §4). Section 12 lists what is still open.
 
 ---
 
@@ -29,7 +29,6 @@ answers), see `DERIVATIONS_C.md`.
 12. [What's left before submission](#12-whats-left-before-submission)
 13. [Tests](#13-tests)
 14. [Design decisions, and who made them](#14-design-decisions-and-who-made-them)
-15. [Likely viva questions](#15-likely-viva-questions)
 
 ---
 
@@ -41,9 +40,9 @@ numerical stability.
 
 | Method | What it decomposes | Matrix size | Owner | Status |
 |---|---|---|---|---|
-| 1 Covariance | eigenvectors of C = XᵀX / (n−1) | d × d | A | temporary stub |
-| 2 Direct SVD | one-sided Jacobi SVD of X itself | n × d (never squared) | B | temporary stub |
-| 3 Snapshot | eigenvectors of G = XXᵀ, mapped back to pixel space | n × n | C | done (calls A's solver, currently a stub) |
+| 1 Covariance | eigenvectors of C = XᵀX / (n−1) | d × d | A | done |
+| 2 Direct SVD | one-sided Jacobi SVD of X itself | n × d (never squared) | B | done |
+| 3 Snapshot | eigenvectors of G = XXᵀ, mapped back to pixel space | n × n | C | done (calls A's solver) |
 
 Here n is the number of training images and d the number of pixels. For faces
 d ≫ n (Olivetti: d = 4096, n = 280), which is why the snapshot trick matters.
@@ -73,8 +72,13 @@ eigenfaces/
   jacobi_eig.py    Jacobi eigenvalue algorithm for small symmetric matrices (C)
   data.py          loading, resizing, splits, centring (C)
   shared.py        helpers every PCA method uses: timing stages, warnings
-  interfaces.py    the shared functions, the temporary stubs, the SWAP lines,
-                   and the USING_STUBS flag
+  interfaces.py    the shared functions: the SWAP lines, stubs_in_use() and
+                   the USING_STUBS flag
+  subspace.py      subspace iteration with Rayleigh-Ritz, the shared eigensolver (A)
+  covariance.py    Method 1: PCA via the d x d covariance matrix (A)
+  jacobi_svd.py    one-sided (Hestenes) Jacobi SVD (B)
+  direct_svd.py    Method 2: PCA via the SVD of the centred data (B)
+  validation.py    principal angles and Eckart-Young errors (B)
   snapshot.py      Method 3: pca_fit only (C)
   recognition.py   projection, distances, 1-NN, accuracy (C)
   lsfit.py         least-squares log-log slope fit via QR (D)
@@ -86,11 +90,13 @@ experiments/
                    test matrix, and the eigenfaces picture (C)
   benchmark.py     time and memory as d and n grow (D)
   make_table.py    comparison table, slopes and scaling plots (D)
-tests/             unit tests (45 test functions, 50 test cases) and check_handoff.py (D)
+  stability.py     stress tests: condition number, rank deficiency, float32 (A)
+  validation_plot.py  cross-method principal angles, Eckart-Young plot (B)
+tests/             unit tests (49 test functions, 56 test cases) and check_handoff.py (D)
 demo.py            Streamlit live demo (D)
 run_all.py         regenerates every result with one command (D)
-results/           output of the last full (stubbed) run, made before the simplifications
-results/quick/     output of the last --quick run
+results/           the final results (every CSV row has final = True)
+results/quick/     output of the last --quick run (NOT FINAL)
 README.md          setup, commands, hand-off steps
 DERIVATIONS_C.md   Person C's hand derivations and viva notes
 BASELINE_NUMBERS.txt  quick-mode numbers from before C's code was simplified
@@ -126,7 +132,13 @@ before and after (see `BASELINE_NUMBERS.txt`). It was merged into `main` (PR #1)
 On branch `simplify-d`, Person D's files were rewritten the same way (`D: simplify
 ...`), after recording `BASELINE_NUMBERS_D.txt`. QR and the slope fit agree with the
 baseline to rounding level (1e-15 and 1e-14), the table accuracies are identical and
-the quick benchmark ran the same sizes. It is open as PR #2 and not merged yet.
+the quick benchmark ran the same sizes. It was merged into `main` (PR #2), as were
+B's `simplify-b` (PR #3) and A's `method1-a` (PR #4).
+
+On branch `integrate-final`, the SWAP lines were pointed at A's and B's code, the run
+settings were reduced for time (§4), and the final results were committed. D's last
+changes there made the benchmark save each row as it goes, put the big-O columns
+back in the table, and added B's validation step to `run_all.py`.
 
 ---
 
@@ -137,14 +149,16 @@ use different settings.
 
 | Setting | Value | Why |
 |---|---|---|
-| `SEEDS` | 0–4 | every result is mean ± std over 5 splits |
+| `SEEDS` | 0, 1, 2 (reduced from 0–4) | every result is mean ± std over the splits |
 | `TEST_FRACTION` | 0.3 | taken **per person**, so everyone is in both parts |
 | `LFW_MIN_FACES` | 70 | keeps 7 people with enough images to split |
 | `LFW_RESIZE` | 0.5 | sklearn's default; 62 × 47, d = 2914 |
-| `K_VALUES` | 1, 2, 5, 10, 20, 30, 50, 75, 100, 150 | accuracy curve |
+| `K_VALUES` | 1, 5, 10, 20, 30, 40, 50 (reduced from up to 150) | accuracy curve |
 | `HEADLINE_K` | 50 | **fixed in advance**, not picked from test accuracy |
 | `METRICS` | euclidean, cosine, whitened | |
-| `SCALING_SIDES` | 16 … 128 | d sweep; above 64 is upsampled (timing only) |
+| `SCALING_SIDES` | 16, 24, 32, 48, 64 (reduced from up to 128) | d sweep; all real resolutions |
+| `BENCH_N_VALUES` | 100 … 400 at d = 744 (reduced from up to 1200 at d = 2914) | n sweep |
+| `BENCH_REPEATS` | 2 (reduced from 5) | timed fits per size; the median is kept |
 | `BLAS_THREADS` | 1 | so measured slopes reflect the algorithm, not threading |
 | `MEMORY_FRACTION` | 0.6 | skip sizes needing more than 60% of free RAM |
 | `TOL`, `MAX_ITER` | 1e-10, 1000 | one stopping rule for every eigensolver |
@@ -303,22 +317,22 @@ pca_fit(X, k) -> (mu, W, lam)                                        # every met
   `FewerComponentsWarning`, so callers always take r from `W.shape[1]`.
 - `lam` is σ²/(n−1), largest first. dtype matches the input.
 
-**Temporary stubs:** `_stub_top_k_eigh`, `_stub_pca_covariance` and `_stub_pca_svd`
-use `np.linalg` and emit a `TemporaryStubWarning`. At the bottom of the file are
-three **SWAP lines**:
+**SWAP lines.** While A and B were still writing their code, the shared functions
+were temporary `np.linalg` stand-ins, so C and D could build and test the whole
+pipeline. Three **SWAP lines** say which code is used; they now point at the real code,
+and the stand-ins have been deleted:
 
 ```python
-top_k_eigh = _stub_top_k_eigh          # SWAP: from .subspace import top_k_eigh
-pca_covariance = _stub_pca_covariance  # SWAP: from .covariance import pca_covariance
-pca_svd = _stub_pca_svd                # SWAP: from .direct_svd import pca_svd
+from .subspace import top_k_eigh
+from .covariance import pca_covariance
+from .direct_svd import pca_svd
 ```
 
-Changing one line swaps in the real code.
-
-- **`stubs_in_use()`** lists the stubs still active. D's demo, benchmark, `run_all`
-  and `common.py` use it.
-- **`USING_STUBS`** is a single True/False flag derived from it. C's experiments use
-  it to add " (NOT FINAL: stubs)" to their plot titles.
+- **`stubs_in_use()`** lists any function on those lines marked as a stand-in (by a
+  `stub_for` attribute). It now returns `[]`. D's demo, benchmark, `run_all` and
+  `common.py` still use it, so a stand-in could never produce a "final" result.
+- **`USING_STUBS`** is a single True/False flag derived from it (now False). C's
+  experiments use it to add " (NOT FINAL: stubs)" to plot titles.
 
 `shared.py` imports nothing else from the package, so A's and B's files can import it
 without a circular import. It provides `stage("form")` / `stage("solve")` (timing for
@@ -347,7 +361,7 @@ The synthetic test matrix, the orthogonality printout and the eigenfaces picture
 used to live in `snapshot.py`. They are now in `experiments/amplification.py`. The
 `python -m eigenfaces.snapshot` command no longer exists.
 
-### 7.3 Methods 1 and 2 (stubbed; what A and B must deliver)
+### 7.3 Methods 1 and 2 (integrated)
 
 | | Method 1 (A) | Method 2 (B) |
 |---|---|---|
@@ -357,9 +371,104 @@ used to live in `snapshot.py`. They are now in `experiments/amplification.py`. T
 | Stages | `form` + `solve` | `solve` only |
 | Records | iterations | sweeps |
 
-Rules for their code: no `np.linalg`/scipy/sklearn; no `np.sign`; largest first; keep
-dtype; never more than n vectors in the subspace (k + p ≤ n); stop via
-`config.residual_limits`; import from `shared`, not `interfaces`.
+Both follow the team rules: no `np.linalg`/scipy/sklearn and no `np.sign` (checked by
+`tests/check_handoff.py`, which prints `READY`); largest first; dtype kept; the
+shared stopping rule; helpers imported from `shared`, not `interfaces`. §7.4 and §7.5
+explain the code.
+
+### 7.4 A: subspace iteration and Method 1 (`subspace.py`, 68 lines; `covariance.py`, 35 lines)
+
+**`top_k_eigh(A, k, tol, max_iter)`** finds the k largest eigenpairs of a symmetric
+m × m matrix A (C for Method 1, G for Method 3) with a block of b = min(k + 10, m)
+vectors:
+
+1. **Start:** a random m × b block (seed 0), made orthonormal with D's
+   `householder_qr`.
+2. **Multiply:** AQ. Each column is pulled towards the directions with the largest
+   eigenvalues, like the power method applied to b vectors at once.
+3. **Rayleigh–Ritz:** T = QᵀAQ is only b × b ("A as seen from inside the block"). It
+   is symmetrised, (T + Tᵀ)/2, to remove rounding asymmetry, and solved exactly with
+   C's `jacobi_eigh`: T = SΛSᵀ. Rotating Q ← QS makes the columns the best eigenvector
+   estimates inside the block. AQ ← (AQ)S gives A times the new Q without a second
+   multiply.
+4. **Residuals:** rᵢ = ‖Aqᵢ − λᵢqᵢ‖/|λᵢ| for the top k.
+5. **Stop** when every rᵢ is within `config.residual_limits` (the team-wide rule,
+   §4), or after `max_iter` iterations.
+6. **Otherwise** re-orthonormalise AQ with QR to get the next block. Without it every
+   column would collapse onto the top eigenvector.
+
+It returns (vals[:k], Q[:, :k], n_iter, residuals).
+
+**Why the extra vectors help:** eigenvector i converges like (λ_{b+1}/λᵢ)ⁿ after n
+iterations, so carrying 10 vectors beyond k makes the ratio for the k-th vector
+λ_{k+11}/λ_k instead of λ_{k+1}/λ_k, a much bigger gap. Each iteration costs more
+(O(m²b) for AQ, O(mb²) for QR, O(b³) per Jacobi sweep), but far fewer are needed.
+The block never has more than m vectors.
+
+Cost: O(m²b) per iteration, memory O(mb) beyond A.
+
+**`pca_covariance(X, k)`** (Method 1):
+
+1. `mu, Xc = center(X)`.
+2. Inside `stage("form")`: C = XcᵀXc/(n−1), a d × d matrix. This is the expensive
+   step: O(nd²) time and O(d²) memory (275 MB at d = 4096 in the benchmark).
+3. Asks for at most min(k, n−1, d) components: centred rows sum to zero, so
+   rank(Xc) ≤ n − 1.
+4. Inside `stage("solve")`: `top_k_eigh(C, ...)`, then `record_iterations`.
+5. **Keep rule:** forming XcᵀXc squares the condition number, so C carries rounding
+   error of about eps·λ₁. Eigenvalues below that are noise and are dropped with
+   `warn_if_fewer`.
+
+Returns (μ, W, λ): the eigenvectors of C are the eigenfaces and its eigenvalues the
+variance along each one.
+
+### 7.5 B: one-sided Jacobi SVD, Method 2 and validation (`jacobi_svd.py`, 104 lines; `direct_svd.py`, 41; `validation.py`, 36)
+
+**`jacobi_svd(A, tol, max_sweeps)`** computes the thin SVD A = U diag(S) Vᵀ of a
+d × n matrix by rotating pairs of **columns** until all of them are mutually
+orthogonal. AᵀA is never formed.
+
+- **One rotation** for columns aᵢ, aⱼ: α = ‖aᵢ‖², β = ‖aⱼ‖², γ = aᵢᵀaⱼ. Skip the
+  pair if |γ| ≤ tol·√(αβ) (already orthogonal). Otherwise ζ = (β − α)/(2γ),
+  t = sgn(ζ)/(|ζ| + √(1+ζ²)), c = 1/√(1+t²), s = t·c, and rotate the two columns
+  of A and the same two columns of V (V starts as I). This is the Jacobi rotation of
+  §5.2 applied to the 2 × 2 Gram matrix [[α, γ], [γ, β]], without forming it.
+  `sgn(0) = +1`, written with `np.where`, not `np.sign`.
+- **Round-robin ordering:** `_round_robin_pairs(m)` makes m − 1 rounds of m/2
+  disjoint pairs (keep index 0 fixed, rotate the rest). Pairs in one round touch
+  different columns, so each round is **one vectorised NumPy operation** on all
+  pairs at once. An odd n is padded with one zero column, removed at the end.
+- **Stop** when a whole sweep makes no rotation, or after `max_sweeps`
+  (`config.MAX_ITER`). tol is never below the dtype's eps.
+- **Result:** σᵢ = ‖aᵢ‖ (the column norms), U's columns are aᵢ/σᵢ, sorted by σ
+  largest first. It returns (U, S, V, n_sweeps).
+
+Cost: O(n²d) per sweep. In practice the sweep count is small: 11–14 in the benchmark,
+and 14 on the full LFW training set (n = 902, d = 2914). The code also updates V,
+which costs O(n³) per sweep. Method 2 does not need V, and this term shows up in the
+benchmark's n slope (§10).
+
+**`pca_svd(X, k)`** (Method 2): centre, then run `jacobi_svd` on Xcᵀ (d × n, so the
+columns are the faces) inside `stage("solve")`, and record the sweeps. Since
+Xc = VΣUᵀ gives XcᵀXc = UΣ²Uᵀ, the columns of U are the covariance eigenvectors and
+λᵢ = σᵢ²/(n−1). **Keep rule:** σᵢ > max(n, d)·eps·σ₁. Because XcᵀXc is never formed,
+the condition number is κ(Xc), not κ(Xc)², so this cut-off is far lower than
+Method 1's: Method 2 keeps singular values Method 1 loses. `check_handoff.py` tests
+exactly this with σ down to 1e-9.
+
+**Validation** (`validation.py`):
+
+- **`principal_angles(W1, W2)`**: the SVD (B's own) of W1ᵀW2 gives the cosines of the
+  angles between the two subspaces. Signs of eigenvectors can flip, but angles do
+  not care, so they are the right way to compare methods.
+- **`eckart_young_errors(X, k_values)`**: the error of the best rank-k reconstruction,
+  ‖Xc − XcWWᵀ‖²_F, measured, and Σ_{i>k} σᵢ², the theory.
+
+`experiments/validation_plot.py` fits all three methods on 80 Olivetti training faces
+with k = 20 and saves the largest angle and eigenvalue difference for each pair in
+`results/validation.csv`: about 3e-8 rad (the smallest angle arccos can resolve near
+cos θ = 1) and at most 4e-13. It also saves `eckart_young.png`: measured and
+theoretical errors agree to about 1e-13 relative for k = 5…100.
 
 ---
 
@@ -394,7 +503,8 @@ All C experiments use the shared `experiments/common.py` for:
 - `mean_std`;
 - `save_csv`, which adds the `final` column that D's `make_table.py` reads.
 
-Plot titles get " (NOT FINAL: stubs)" while `USING_STUBS` is True.
+Plot titles would get " (NOT FINAL: stubs)" while `USING_STUBS` is True; it is now
+False, and every number below is from the final run.
 
 ### 9.1 Accuracy against k (`accuracy_vs_k.py`, 129 lines)
 
@@ -408,28 +518,26 @@ mean accuracies differ by more than 0.5%. The plot `accuracy_vs_k.png` has one r
 panels per dataset and one panel per metric, with the 3 methods overlaid and the
 majority baseline dotted.
 
-Snapshot-method means over 5 seeds, from the last full stubbed run in `results/`
-(**NOT FINAL**):
+Means over 3 seeds from the final run (`results/accuracy_vs_k.csv`). All three
+methods give exactly the same numbers at every k, so these hold for each of them:
 
 | k | Olivetti eucl. | Olivetti whitened | LFW eucl. | LFW cosine | LFW whitened |
 |---|---|---|---|---|---|
-| 5 | 73.2% | 72.5% | 29.9% | 30.2% | 30.3% |
-| 20 | 90.8% | **93.7%** | 46.1% | 47.6% | 55.0% |
-| 50 | 92.3% | 91.0% | 49.9% | 52.2% | 64.1% |
-| 100 | 93.5% | 87.0% | 51.4% | 54.6% | 63.6% |
-| 150 | 93.0% | 82.0% | 51.7% | 55.6% | 62.7% |
-
-That full run was made with the earlier code. The simplified code reproduces the
-quick-mode numbers exactly (2 seeds, k = 5, 20, 50: e.g. Olivetti 91.7%, LFW
-whitened 65.5% at k = 50).
+| 5 | 72.8% | 73.9% | 29.3% | 30.1% | 29.6% |
+| 10 | 84.4% | 87.2% | 37.7% | 39.9% | 39.1% |
+| 20 | 90.0% | **92.5%** | 45.9% | 47.2% | 54.8% |
+| 30 | 91.7% | 92.2% | 48.3% | 49.7% | 60.9% |
+| 50 | 91.7% | 90.8% | 49.8% | 52.2% | 65.0% |
 
 Trends (not conclusions):
 
 - Olivetti saturates around 90% by k ≈ 20–30.
-- **Whitening helps a lot on LFW** (+14 points at k = 50) but **gets worse on
-  Olivetti as k grows**, because it scales up the low-variance, noisy components.
-- Plain LFW Euclidean accuracy (~50%) is only ~9 points above the 41% majority
-  baseline, which is why balanced accuracy is reported too.
+- **Whitening helps a lot on LFW** (+15 points at k = 50) but **gets worse on
+  Olivetti as k grows** (92.5% at k = 20, 90.8% at k = 50), because it scales up the
+  low-variance, noisy components.
+- Plain LFW Euclidean accuracy (49.8%) is only ~9 points above the 41% majority
+  baseline, and its balanced accuracy (40.0%) is no better, which is why balanced
+  accuracy is reported too.
 - The headline is k = 50 because it was fixed in advance. Where each curve peaks is
   read off test data, so it is a trend, not a tuned result.
 
@@ -450,13 +558,13 @@ the same random pattern is used at every severity, and calls one of the three.
 `robustness.png` (one row of panels per dataset, one panel per kind of damage) and
 `corruption_examples.png`.
 
-Findings at k = 50 (NOT FINAL):
+Findings at k = 50 (final run):
 
 - **Noise** barely matters up to σ = 0.2. Projection keeps only k/d of the noise.
 - **Occlusion is devastating.** On Olivetti, 20% covered drops accuracy from about
-  92% to about 17–34%. Eigenfaces are global, so one block moves every coefficient.
+  92% to 16–33%. Eigenfaces are global, so one block moves every coefficient.
 - **Lighting: whitened distance is far more robust.** Olivetti at s = 1.0: whitened
-  46% vs 8–12% for Euclidean and cosine (quick run). The light gradient mostly
+  43% vs 7–10% for Euclidean and cosine. The light gradient mostly
   shifts the high-variance coordinates, and whitening down-weights them.
 
 ### 9.3 1/σ amplification and the eigenfaces picture (`amplification.py`, 137 lines)
@@ -472,24 +580,71 @@ Findings at k = 50 (NOT FINAL):
 - **`plot_eigenfaces()`** saves `eigenfaces_olivetti.png`: the mean face and the
   top 16 eigenfaces with their share of variance.
 
-Worst component per case, quick run (NOT FINAL):
+Worst component per case, final run:
 
 | Data | dtype | kept | σ₁/σ_last | worst error | eps·(σ₁/σ_last)² |
 |---|---|---|---|---|---|
-| Olivetti | float64 | 279 | 88 | 8.3e-14 | 1.7e-12 |
-| Olivetti | float32 | 279 | 88 | 3.0e-5 | 9.3e-4 |
-| LFW | float64 | 901 | 350 | 3.4e-12 | 2.7e-11 |
-| LFW | float32 | 901 | 350 | 2.3e-4 | 1.4e-2 |
-| Synthetic | float64 | 59 | 1.0e7 | 1.8e-3 | 2.2e-2 |
-| Synthetic | float32 | 29 of 59 | 2.4e3 | 2.6e-2 | 0.69 |
+| Olivetti | float64 | 279 | 88 | 2.5e-12 | 1.7e-12 |
+| Olivetti | float32 | 279 | 88 | 1.1e-3 | 9.3e-4 |
+| LFW | float64 | 901 | 349 | 5.5e-11 | 2.7e-11 |
+| LFW | float32 | 901 | 348 | 3.7e-2 | 1.4e-2 |
+| Synthetic | float64 | 59 | 1.0e7 | 2.2e-2 | 2.2e-2 |
+| Synthetic | float32 | 27 of 59 | 2.7e3 | 0.71 | 0.88 |
 
 What this shows:
 
-- Real faces are well conditioned, so even float32 snapshot PCA is fine for
-  recognition.
-- The error grows with σ₁/σᵢ and stays below the bound.
+- Real faces are well conditioned, so float64 snapshot PCA is accurate to about
+  1e-11 even in the last component.
+- The error grows like (σ₁/σᵢ)², as the theory predicts, and stays within a small
+  factor (at most about 3×) of eps·(σ₁/σᵢ)². The estimate is an order of magnitude,
+  not a strict bound.
+- In float32 the trailing LFW eigenfaces have errors of a few percent.
 - On the synthetic matrix the effect is large, and in float32 the √eps cut-off drops
   half the components. This is the cost of forming G, which Method 2 avoids.
+
+### 9.4 Numerical stability stress tests (`stability.py`, owner A, 274 lines)
+
+Where does forming XᵀX hurt? Three tests, each on all three methods with the same
+input. `synthetic(sigma)` builds X = A diag(σ) Bᵀ with D's QR, with A's columns
+orthogonal to the ones vector, so centring changes nothing and the singular values,
+and so κ(Xc) = σ₁/σ_min, are known exactly. `fit()` records whether the method warned
+that it kept fewer than k components.
+
+1. **Condition number sweep** (n = 60, d = 500, 59 true components, σ from 1 down to
+   1e-2 … 1e-12, float64 and float32): how many components each method keeps and the
+   worst relative error of the kept σᵢ.
+2. **Rank deficiency:** a rank-20 synthetic matrix with k = 40, and 40 Olivetti faces
+   each stacked twice (centred rank 39) with k = 60.
+3. **float32 against float64** on the real Olivetti training set (64 × 64, k = 50),
+   against Method 2 in float64 as the reference: eigenvalue error, subspace gap
+   (√Σ sin² of the principal angles, accurate for tiny angles), ‖WᵀW − I‖.
+
+Outputs: `stability.csv` (78 rows) and `stability.png`. Final results:
+
+| κ(Xc) | Method 1 kept / worst error (float64) | Method 2 | Method 3 |
+|---|---|---|---|
+| 1e4 | 59 / 7.8e-11 | 59 / 4.8e-14 | 59 / 2.7e-10 |
+| 1e6 | 59 / 9.9e-7 | 59 / 2.5e-12 | 59 / 1.0e-6 |
+| 1e7 | 59 / 1.4e-4 | 59 / 4.5e-11 | 59 / 4.5e-4 |
+| 1e8 | **58** / 0.34 | 59 / 2.9e-10 | **57** / 5.5e-3 |
+| 1e10 | 45 / 0.19 | 59 / 3.6e-8 | 46 / 8.4e-2 |
+| 1e12 | 37 / 1.7e-2 | 59 / 4.4e-6 | 38 / 1.8e-2 |
+
+What this shows:
+
+- **This is κ² in action.** The error of Methods 1 and 3 grows about 100 times for
+  every 10 times in κ (κ²); Method 2's grows about 10 times (κ). Methods 1 and 3 start
+  dropping components at κ = 1e8 ≈ 1/√eps, exactly where κ² reaches 1/eps. Method 2
+  keeps all 59 up to κ = 1e12.
+- **float32** moves the breakdown to κ ≈ 1/√eps₃₂ ≈ 3e3. Methods 1 and 3 already have
+  1–6% error at κ = 1e3 and drop components from κ = 1e4 (49 and 58 of 59). Method 2
+  keeps all 59 up to κ = 1e4 with errors around 1e-5, then drops components by its
+  own cut-off, never with a kept-σ error above 5e-5.
+- **Real faces are well conditioned,** so float32 is harmless for recognition: all
+  three methods keep 50 of 50 with eigenvalue errors of 6e-7 to 5e-6. The eigenface
+  subspace moves by 2–3e-3 for Methods 1 and 3, and 7e-5 for Method 2.
+- **Rank deficiency is handled by all three:** each finds the true rank exactly (20
+  of 40, 39 of 60), warns, and gets the kept σᵢ right to about 1e-14.
 
 ---
 
@@ -515,7 +670,7 @@ It has no input checks. The tests compare it with `np.linalg.solve` and `np.poly
 
 - **d sweep:** Olivetti resized to each side in `SCALING_SIDES`, n fixed at 200.
   Upsampled sizes are fine here, because only time and memory are measured.
-- **n sweep:** LFW, n ∈ {100 … 1200}, d = 2914.
+- **n sweep:** LFW resized to 31 × 24 (d = 744), n ∈ {100, 150, 200, 300, 400}.
 - k = 50 and **one BLAS thread** (`threadpool_limits`) for every method. A method
   returning fewer than k columns is an error here, so timings stay comparable.
 - **`time_fit`:** one warm-up fit, then the median of `BENCH_REPEATS` fits with
@@ -529,6 +684,9 @@ It has no input checks. The tests compare it with `np.linalg.solve` and `np.poly
 - `environment.json` is short: CPU, cores, RAM, OS, Python and NumPy versions, BLAS
   threads, k and the stubs in use.
 - While stubs remain (or with `--quick`), it runs the **short** version.
+- **Each row is appended to `benchmark.csv` as soon as it is measured.** On a restart
+  it skips every (sweep, method, n, d) already in the file, so a crash loses at most
+  the fit in progress. Delete the file by hand before a deliberate fresh run.
 
 ### 10.3 The comparison table (`make_table.py`, 182 lines)
 
@@ -539,7 +697,8 @@ Made only from saved results (`accuracy_vs_k.csv`, `benchmark.csv`,
   `total` is compared with the theory (2, 1, 1 against d; 1, 2, 2 against n); the
   stages explain any difference.
 - **`comparison_table.md`:** the main table (accuracy at k = 50 for Olivetti and LFW,
-  time and peak memory at the largest d that every method ran, measured / theoretical
+  time and peak memory at the largest d that every method ran, each with its written
+  big-O, measured / theoretical
   slope against d and n). Then accuracy for every metric with the majority baseline
   and LFW balanced accuracy, the skipped sizes, and the machine.
 - **`scaling.png`:** log-log time against d and n, measured dots and fitted lines.
@@ -547,10 +706,28 @@ Made only from saved results (`accuracy_vs_k.csv`, `benchmark.csv`,
 - The output is marked final only if the code is final **and** every saved row says
   `final`, so old stub numbers can never become final.
 
-In the committed quick table, all three methods give the same accuracy, as they
-should. The n slopes of Methods 2 and 3 are close to the theoretical 2. The d slope
-of Method 3 is flattened at small d by the fixed n × n solve, which `stages.png`
-shows. These are stub timings: NOT FINAL.
+**Final results** (n = 200, d = 4096 for time and memory; no sizes skipped):
+
+| Method | Time | Peak memory | Slope vs d (theory) | Slope vs n (theory) |
+|---|---|---|---|---|
+| 1 Covariance | 15.4 s | 275.0 MB | 0.60 (2) | 0.06 (1) |
+| 2 Direct SVD | 85.0 s | 40.0 MB | 1.62 (1) | 2.96 (2) |
+| 3 Snapshot | 4.1 s | 10.3 MB | 0.28 (1) | 0.18 (2) |
+
+How to read it:
+
+- **The form stages follow the theory:** forming C grows with slope 2.20 against d;
+  forming G grows with 1.03 against d and 1.80 against n.
+- **The total-time slopes of Methods 1 and 3 are too low** because the solve
+  dominates and is mostly size-independent work: each subspace iteration runs C's
+  Jacobi on a 60 × 60 matrix and D's QR in Python loops, which costs the same at
+  every d and n. The total is roughly the iteration count (54–98) times a constant.
+- **Method 2 is too steep against n** (2.96): V is updated at every rotation, an
+  O(n³) cost per sweep that the O(n²d) formula leaves out. It is also too steep
+  against d (1.62), probably from memory access: the jump from d = 2304 to 4096
+  (14.6 s to 85 s) suggests the d × n array no longer fits in cache.
+- **Memory follows the theory:** Method 1 grows like d² (2.2 MB to 275 MB as d goes
+  from 256 to 4096).
 
 ---
 
@@ -568,15 +745,17 @@ banner is shown while stubs are in use.
 
 ### `run_all.py` (owner D, 40 lines)
 
-One command regenerates everything. It is a plain list of 7 commands:
+One command regenerates everything. It is a plain list of 9 commands:
 
 1. unit tests
 2. sample faces and split checks (`eigenfaces.data`)
 3. accuracy against k
 4. robustness
 5. 1/σ amplification, which also saves the eigenfaces picture
-6. benchmark
-7. comparison table and plots
+6. A's stability stress tests
+7. B's validation: principal angles and the Eckart–Young plot (no quick mode)
+8. benchmark
+9. comparison table and plots
 
 Each step runs in its own process (`subprocess.run` with the same Python), and the
 run stops at the first failure. `--quick` is passed through (2 seeds, k ∈ {5, 20, 50},
@@ -585,8 +764,9 @@ short benchmark sizes, output in `results/quick/`). The last line says `final`, 
 
 ### `tests/check_handoff.py` (owner D, 156 lines)
 
-Run it after A or B change a SWAP line. Stubs are reported as `STUB`; every real part
-is checked and gets `PASS` or one `FAIL` line per problem. Exit codes: 0 = ready,
+Run it after A or B change a SWAP line. It now prints `PASS` for all three parts and
+`READY`. A stand-in would be reported as `STUB`; every real part is checked and gets
+`PASS` or one `FAIL` line per problem. Exit codes: 0 = ready,
 1 = a problem, 2 = nothing wrong, but a stub is still in use.
 
 - **Banned calls:** a plain text search of the file for `np.linalg`, `numpy.linalg`,
@@ -610,24 +790,24 @@ residual-honesty checks of the solver, and the timing-record checks.
 
 ## 12. What's left before submission
 
-1. **A** adds `subspace.py` and `covariance.py`; **B** adds `jacobi_svd.py` and
-   `direct_svd.py`. Neither is in the repo yet.
-2. Swap the three lines at the bottom of `interfaces.py`.
-3. Run `python tests/check_handoff.py` until it says `READY`, then
-   `python -m pytest tests`.
-4. Rehearse with `python run_all.py --quick`. Check how long the k = 150 fits take.
-5. **Final run:** `python run_all.py`. Confirm it prints the "final" line, that no
-   file in `results/` says NOT FINAL, and that both datasets print `Curves overlap.`
-6. A and B add their own entries to `AI_USE_LOG.md`.
-7. Re-read the trends in §9–10 against the **final** numbers before writing anything
-   up.
+Done: A's and B's code is integrated, `check_handoff.py` prints `READY`, and the
+final run (reduced settings) is committed in `results/`. Still open:
+
+1. **A:** A's entry in `AI_USE_LOG.md` (a placeholder is there), and the eigen-gap
+   convergence derivation for subspace iteration. A's stress tests are done (§9.4).
+2. **Whole team:** the failure case and recommendation. Candidates: κ² for Method 1
+   (§9.4), float32 1/σ amplification for Method 3 (§9.3), Method 1's d² memory and
+   the timing results (§10.3).
+3. **Whole team:** review and merge the pull request from `integrate-final` into
+   `main`.
+4. Report, Beamer slides and poster.
 
 ---
 
 ## 13. Tests
 
-`python -m pytest tests` runs 45 test functions (50 test cases with
-parametrisation), in a few seconds:
+`python -m pytest tests` runs 49 test functions (56 test cases with
+parametrisation) in under a minute:
 
 | File | Tests | Covers |
 |---|---|---|
@@ -636,13 +816,15 @@ parametrisation), in a few seconds:
 | `test_snapshot.py` (C) | 5 | same subspace as `np.linalg.svd` (compares WWᵀ, since signs flip); λ = σ²/(n−1); unit-length columns; μ; k capped at n−1 |
 | `test_recognition.py` (C) | 6 | hand-checked 3-4-5 example; whitened scaling; projection; agrees with sklearn KNN; zero vector gives no NaN; balanced accuracy |
 | `test_experiments.py` | 4 | each damage kind; occlusion area; component errors; the overlap `FLAG` check |
+| `test_stability.py` (A) | 3 | synthetic data has exactly the requested σ and rank; every method finds the true rank and warns; the subspace gap ignores signs and order |
+| `test_validation.py` (B) | 1 (3 cases) | each of Methods 1, 2 and 3 against sklearn PCA on a 40 × 60 case: principal angles and eigenvalues within 1e-6, same mean |
 | `test_qr.py` (D) | 4 | vs `np.linalg.qr` (3 shapes); zero column and first entry 0; `np.sign` breaks the mirror on x = (0, 3, 4); float32 kept and input unchanged |
 | `test_lsfit.py` (D) | 3 | back-substitution vs `np.linalg.solve`; exact power law; noisy fit vs `np.polyfit` (slope, intercept, residuals, R²) |
 | `test_benchmark.py` (D) | 5 | every method measured; tracemalloc sees a known 8 MB; skipped sizes recorded; slopes recover the theory; the table uses k = 50 and lists skipped sizes |
-| `test_handoff.py` (D) | 6 | the stubs pass; a broken solver and broken methods are caught; a stand-in that forms XᵀX is caught; banned calls found; exit code 2 while stubs remain |
+| `test_handoff.py` (D) | 6 | `np.linalg` reference versions pass; a broken solver and broken methods are caught; a Method 2 that forms XᵀX is caught; banned calls found; A's and B's real code gives `READY` |
 | `test_demo.py` (D) | 2 | the page runs with every metric and damage kind; LFW works |
 
-All pass.
+All pass. `tests/check_handoff.py` checks A's and B's code separately (§11).
 
 ---
 
@@ -674,50 +856,3 @@ accuracy, robustness and amplification numbers and identical splits; the simplif
 D code compared with `BASELINE_NUMBERS_D.txt` (QR to 1e-15, slope fits to 1e-14 on the
 same saved timings, identical table accuracies, the same benchmark sizes).
 
----
-
-## 15. Likely viva questions
-
-Person C's full list, with derivations, is in `DERIVATIONS_C.md` §6. The lines to be
-able to explain, in reading order (C's files first, then D's):
-
-| File | Lines |
-|---|---|
-| `data.py` | `:81` 30% of each person to test; `:96` everyone in both parts; `:121` `mu` from training rows only |
-| `jacobi_eig.py` | `:26` the smaller root, \|θ\| ≤ 45°; `:32` the column rotation; `:57` the stopping rule |
-| `snapshot.py` | `:20` G is n × n; `:35` the √eps cut-off; `:42` W = Xcᵀ V / σ |
-| `recognition.py` | `:15` ‖a‖² + ‖b‖² − 2aᵀb; `:30` whitened = Mahalanobis; `:44` the 1-NN `argmin` |
-| `accuracy_vs_k.py` | `:33` fit once at max k; `:39` first k columns; `:82` the 0.5% overlap check |
-| `robustness.py` | `:28` noise; `:41` the occlusion loop; `:76` fit on clean images only |
-| `amplification.py` | `:46` the error of eigenface i; `:64` σ₁/σᵢ; `:70` the theory line |
-| `qr.py` (D) | `:25` the sign without `np.sign`; `:30` HB = B − 2v(vᵀB) without forming H; `:42` apply the mirrors in reverse for Q |
-| `lsfit.py` (D) | `:24` A = [1, log size]; `:26` solve Rb = Qᵀy (no AᵀA); `:14` back-substitution |
-| `benchmark.py` (D) | `:54` the warm-up fit; `:63` the median time; `:43` Method 1's d × d memory |
-| `make_table.py` (D) | `:22` the theoretical slopes; `:95` compare at the largest d all methods ran; `:168` final only if the saved rows are final |
-| `check_handoff.py` (D) | `:73` r from `W.shape[1]`; `:38` subspaces compared without signs; `:104` tiny σ catch a hidden XᵀX |
-| `demo.py` (D) | `:22` fit on training images only; `:88` reconstruction μ + Wz; `:91` the 1-NN decision |
-| `run_all.py` (D) | `:33` each step in its own process; `:34` stop at the first failure; `:37` final or NOT FINAL |
-
-**Why does snapshot PCA give the same eigenfaces as covariance PCA?**
-If Gv = σ²v then XcᵀXc(Xcᵀv) = σ²(Xcᵀv). Normalise by ‖Xcᵀv‖ = σ.
-
-**When is each method best?**
-Snapshot when n ≪ d (faces). Covariance when d ≪ n. Direct SVD is the most accurate
-because it never squares the condition number.
-
-**Why not re-orthonormalise W in Method 3?**
-That would hide the 1/σ error we measure. On real faces it is tiny anyway.
-
-**Why is `np.sign` banned?**
-`np.sign(0) = 0`. In Householder that gives v = x and no zeros; in Jacobi it gives no
-rotation when τ = 0.
-
-**Why centre only with training data?**
-Using test rows in μ leaks information about the test set into the model.
-
-**Why is LFW accuracy so much lower?**
-It is uncontrolled and imbalanced: 41% is one person. Compare with the baseline and
-look at balanced accuracy.
-
-**Why one BLAS thread?**
-So that measured slopes reflect the algorithm rather than threading.

@@ -21,6 +21,12 @@ COLORS = {"covariance": common.BLUE, "svd": common.ORANGE, "snapshot": common.AQ
 # Methods 2 and 3 work with n x d X or n x n G, O(n^2 d).
 THEORY = {("d", "covariance"): 2, ("d", "svd"): 1, ("d", "snapshot"): 1,
           ("n", "covariance"): 1, ("n", "svd"): 2, ("n", "snapshot"): 2}
+# Written cost of each method: (time, memory), from the architecture PDF.
+BIG_O = {
+    "covariance": ("O(nd²) + O(d²k) per iteration", "O(d²)"),
+    "svd": ("O(n²d) per sweep", "O(nd + n²)"),
+    "snapshot": ("O(n²d) + O(n²k) per iteration", "O(n² + nd)"),
+}
 
 
 def ok_rows(bench, sweep, method):
@@ -62,8 +68,8 @@ def table(header, rows):
 
 
 def main_rows(acc, slopes, ref):
-    """One row per method: accuracy at k = 50, time and memory of the `ref` rows,
-    and the measured against the theoretical slope."""
+    """One row per method: accuracy at k = 50, time and memory of the `ref` rows
+    with their big-O, and the measured against the theoretical slope."""
     total = {(s["sweep"], s["method"]): s for s in slopes if s["part"] == "total"}
     rows = []
     for m in METHODS:
@@ -71,7 +77,7 @@ def main_rows(acc, slopes, ref):
                  else "too few sizes" for s in ("d", "n")]
         rows.append([NAMES[m], accuracy(acc, "olivetti", m, "euclidean"),
                      accuracy(acc, "lfw", m, "euclidean"), f"{ref[m]['seconds']:.4f} s",
-                     f"{ref[m]['peak_mb']:.1f} MB", *slope])
+                     BIG_O[m][0], f"{ref[m]['peak_mb']:.1f} MB", BIG_O[m][1], *slope])
     return rows
 
 
@@ -99,8 +105,9 @@ def comparison(acc, bench, slopes):
                for r in bench if r["status"] == "skipped"]
     return "\n\n".join([
         "## Comparison of the three methods",
-        table(["Method", "Olivetti accuracy", "LFW accuracy", "Time", "Peak memory",
-               "Slope vs d: measured / theory", "Slope vs n: measured / theory"],
+        table(["Method", "Olivetti accuracy", "LFW accuracy", "Time", "Time big-O",
+               "Peak memory", "Memory big-O", "Slope vs d: measured / theory",
+               "Slope vs n: measured / theory"],
               main_rows(acc, slopes, ref)),
         f"Accuracy: k = {config.HEADLINE_K}, Euclidean 1-NN, mean ± std over seeds. "
         f"Time and memory: n = {ref['svd']['n']:.0f}, d = {d_ref:.0f}. "
@@ -171,6 +178,7 @@ def main(quick=False):
     text = comparison(acc, bench, slopes)
     if not final:
         text = "**NOT FINAL.** Made with temporary stubs or in quick mode.\n\n" + text
+    text += "\n\n## Settings\n\n" + config.REDUCED_SETTINGS + "."
     text += "\n\n## Measured on\n\n" + ", ".join(f"{k}: {v}" for k, v in env.items())
     (out / "comparison_table.md").write_text(text + "\n", encoding="utf-8")
     print(text)

@@ -7,10 +7,6 @@
   "numpy": "1.26.4",
   "blas_threads": 1,
   "k": 50,
-  "stubs_in_use": [
-    "A: subspace iteration",
-    "A: Method 1 (covariance PCA)",
-    "B: Method 2 (direct SVD PCA)"
-  ],
+  "stubs_in_use": [],
   "benchmark": "short"
 }

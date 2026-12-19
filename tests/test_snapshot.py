@@ -1,12 +1,8 @@
 """Tests for snapshot PCA. np.linalg is used only to check the answers."""
 import numpy as np
-import pytest
 
 from eigenfaces.data import center
 from eigenfaces.snapshot import pca_fit
-
-pytestmark = pytest.mark.filterwarnings(
-    "ignore::eigenfaces.interfaces.TemporaryStubWarning")
 
 # A small random "dataset": 20 faces of 50 pixels.
 X = np.random.default_rng(0).random((20, 50))

@@ -1,0 +1,27 @@
+{
+  "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "cores": 8,
+  "ram_gb": 25.4,
+  "os": "Windows 10.0.26300",
+  "python": "3.11.0",
+  "numpy": "1.26.4",
+  "blas_threads": 1,
+  "k": 50,
+  "stubs_in_use": [],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "k_values": [
+    1,
+    5,
+    10,
+    20,
+    30,
+    40,
+    50
+  ],
+  "settings": "reduced for runtime: 3 seeds (not 5), k up to 50 (not 150), 2 timing repeats (not 5), d sweep to 64 x 64 (not 128 x 128), n sweep to 400 at d = 744 (not 1200 at d = 2914)",
+  "benchmark": "full"
+}

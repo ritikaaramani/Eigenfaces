@@ -13,7 +13,8 @@ from .qr import householder_qr
 
 # Extra vectors carried beyond the k we want. Vector i converges like
 # (lam_{k+p+1} / lam_i)^iterations, so more extra vectors = fewer iterations,
-# but each iteration costs more. The README suggests trying 10 and 50.
+# but each iteration costs more. 10 is the top of the 5 to 10 range that the
+# architecture PDF suggests.
 EXTRA_VECTORS = 10
 SEED = 0
 

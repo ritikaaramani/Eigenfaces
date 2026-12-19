@@ -24,10 +24,17 @@ SUBSPACE_TOL = 1e-6  # an eigenvector error can be 1/(eigenvalue gap) times larg
 
 
 def banned_calls(func):
-    """Text search of the file that defines func, ignoring # comments."""
+    """Text search of the file that defines func, ignoring # comments and docstrings
+    (a docstring saying "no np.linalg is used" is not a call)."""
     path = Path(inspect.getsourcefile(func))
     problems = []
+    in_docstring = False
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        quotes = line.count('"""')
+        if quotes == 1:                         # a docstring opens or closes here
+            in_docstring = not in_docstring
+        if quotes or in_docstring:
+            continue
         code = line.split("#")[0]
         for word in BANNED:
             if word in code:
