@@ -1,7 +1,9 @@
 # AI use log
 
-Tool: Claude Code (model: Claude Opus 5.5), December 2026. It covers parts C and D only.
-A's and B's parts are not written yet. Their owners should add their own entries.
+Tool: Claude Code (model: Claude Opus 5.5), December 2026. The Claude Code entries cover
+parts C and D only. A's and B's code is now integrated (branch `integrate-final`); A and B
+must add their own entries describing their own AI use. B's entry is below; A's is still
+missing.
 
 ## What the AI wrote
 
@@ -49,9 +51,9 @@ the memory limit, one BLAS thread, and black rectangles for occlusion.
 
 Results made while the `np.linalg` stubs are in use are marked NOT FINAL.
 
-## 2026-12-18: Claude rewrote Person C's files for simplicity; student reviewed every line
+## 2026-12-18: Claude rewrote Person C's files for simplicity; Niladri reviewed every line
 
-Tool: Claude Code (Claude Opus 5.5), on branch `simplify-c`. At the student's request
+Tool: Claude Code (Claude Opus 5.5), on branch `simplify-c`. At Niladri's request
 Claude rewrote Person C's files to be as simple as possible, so that every line can
 be explained in the viva: plain functions, short docstrings with the formula and
 big-O cost, and no defensive checks beyond those that matter mathematically.
@@ -59,7 +61,7 @@ big-O cost, and no defensive checks beyond those that matter mathematically.
 - Rewritten: `data.py`, `jacobi_eig.py`, `snapshot.py`, `recognition.py`,
   `accuracy_vs_k.py`, `robustness.py`, `amplification.py`, and the tests
   `test_data.py`, `test_jacobi_eig.py`, `test_snapshot.py`, `test_recognition.py`.
-- New: `DERIVATIONS_C.md` (the student's viva notes), `BASELINE_NUMBERS.txt`.
+- New: `DERIVATIONS_C.md` (Niladri's viva notes), `BASELINE_NUMBERS.txt`.
 - Moved: the synthetic test matrix and the eigenfaces picture went from
   `snapshot.py` to `amplification.py`.
 - Small edits outside C's files: `interfaces.py` (one `USING_STUBS` flag),
@@ -80,7 +82,7 @@ Tool: Gemini, on branch `simplify-b`.
 
 ## 2026-12-18: Claude rewrote Person D's files for simplicity
 
-Tool: Claude Code (Claude Opus 5.5), on branch `simplify-d`. At the student's request
+Tool: Claude Code (Claude Opus 5.5), on branch `simplify-d`. At Ritika's request
 Claude rewrote Person D's files to be as simple as possible, so that every line can
 be explained in the viva: plain functions (no classes, decorators or lambdas), short
 docstrings with the formula and big-O cost. No file outside D's was edited.
@@ -103,9 +105,20 @@ docstrings with the formula and big-O cost. No file outside D's was edited.
 
 ## 2026-12-19: viva section removed from the walkthrough
 
-At the student's request Claude removed section 15 ("Likely viva questions",
+At Ritika's request Claude removed section 15 ("Likely viva questions",
 including the "lines to explain" study table) from `PROJECT_WALKTHROUGH.md`, and its
-entry in the contents list. `DERIVATIONS_C.md` is kept for now, pending Person C.
+entry in the contents list. `DERIVATIONS_C.md` is kept for now, pending Niladri (C).
+
+## 2026-12-19: A's and B's code integrated (Claude Code, at Ritika's request)
+
+On branch `integrate-final`, Claude merged B's branch `simplify-b` and D's branch
+`simplify-d` onto `main` (which already had A's code), pointed the three SWAP lines in
+`interfaces.py` at the real code, and resolved two merge conflicts (the SWAP lines, and
+this log, keeping every entry). It did not change A's or B's maths. In D's files it
+made the hand-off checker ignore docstrings (A's docstring "No np.linalg is used here"
+was a false alarm) and updated the exit-code test for the no-stub case. With Ritika's
+approval it reduced the run settings for time; every reduction is listed in the README.
+`check_handoff.py` prints READY; 50 tests pass.
 
 ## To be completed by the students
 
@@ -114,4 +127,5 @@ entry in the contents list. `DERIVATIONS_C.md` is kept for now, pending Person C
 | 2026-12-18 | Person C | reviewed all rewritten C files line by line; can explain the study-order lines in each file |
 | 2026-12-18 | Person B | implemented and verified `jacobi_svd.py`, `direct_svd.py`, `validation.py`, and `validation_plot.py` against `check_handoff.py` and `pytest` |
 | 2026-12-18 | Person D | |
+| December 2026 | Ritika (D) | Used a separate Claude chat (claude.ai, not Claude Code) for planning the work, writing the prompts given to Claude Code, checking Claude Code's output, and explaining the brief |
 | | | |
