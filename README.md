@@ -25,6 +25,9 @@ Every row of every CSV in `results/` has `final = True`. In short:
 - The time to form C or G follows the theoretical slopes; total time does not,
   because the size-independent work inside each solver iteration dominates at these
   sizes. `slopes.csv` has every fit.
+- `stability.csv` and `stability.png`: in float64, Methods 1 and 3 start losing
+  components at κ(X) = 1e8 ≈ 1/√eps, because forming XᵀX or XXᵀ squares κ; Method 2
+  keeps all of them up to κ(X) = 1e12.
 - `validation.csv` and `eckart_young.png`: the three methods' subspaces agree to about
   3e-8 rad, and the reconstruction error matches Eckart–Young.
 
@@ -57,10 +60,12 @@ It runs these steps, each in its own process, and stops at the first failure:
 3. `experiments.accuracy_vs_k`
 4. `experiments.robustness`
 5. `experiments.amplification`
-6. `experiments.validation_plot`: B's principal angles and Eckart–Young plot (has no
+6. `experiments.stability`: A's stress tests (condition number, rank deficiency,
+   float32 vs float64)
+7. `experiments.validation_plot`: B's principal angles and Eckart–Young plot (has no
    quick mode, so it always writes `results/eckart_young.png`)
-7. `experiments.benchmark`
-8. `experiments.make_table`
+8. `experiments.benchmark`
+9. `experiments.make_table`
 
 The last line says `final` or `NOT FINAL`.
 
@@ -80,6 +85,7 @@ Other commands:
 | `accuracy_vs_k.csv` / `.png` | 1-NN accuracy against k, all methods and metrics |
 | `robustness.csv` / `.png`, `corruption_examples.png` | accuracy when test photos are damaged |
 | `amplification.csv` / `.png`, `eigenfaces_olivetti.png` | snapshot PCA's 1/σ error growth; the eigenfaces |
+| `stability.csv` / `.png` | A's stress tests: components kept and their error as κ(X) grows, rank-deficient data, float32 vs float64 on real faces |
 | `validation.csv` | largest principal angle and eigenvalue difference between each pair of methods |
 | `eckart_young.png` | measured reconstruction error against Eckart–Young's Σ_{i>k} σᵢ² |
 | `benchmark.csv`, `environment.json` | time, stage times, iterations and peak memory per size; the machine |
@@ -152,7 +158,8 @@ eigenfaces/   config.py  data.py  qr.py  jacobi_eig.py  lsfit.py
               snapshot.py  recognition.py            (C)
               shared.py  interfaces.py (SWAP lines)
 experiments/  accuracy_vs_k.py  robustness.py  amplification.py
-              validation_plot.py  benchmark.py  make_table.py  common.py
+              stability.py  validation_plot.py  benchmark.py  make_table.py
+              common.py
 tests/        unit tests, and check_handoff.py
 demo.py       run_all.py
 ```

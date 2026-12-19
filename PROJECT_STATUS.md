@@ -7,7 +7,7 @@ Checks run on this state:
 
 - `python tests/check_handoff.py`: PASS for `top_k_eigh`, `pca_covariance` and
   `pca_svd`, then READY (exit code 0).
-- `python -m pytest tests -q`: **53 passed**.
+- `python -m pytest tests -q`: **56 passed**.
 - Every row of every CSV in `results/` (not `results/quick/`) has `final = True`, and
   no plot or table says NOT FINAL.
 - The accuracy curves of the three methods overlap: the largest gap is 0.00% on both
@@ -26,12 +26,12 @@ All the linear algebra is written by hand in NumPy.
 | Area | Status |
 |---|---|
 | All hand-written maths (QR, Jacobi eigen, subspace iteration, Jacobi SVD, 3 PCA methods, recognition, slope fit, validation) | **Done and integrated.** No stubs left; the stand-ins were deleted |
-| Tests | **Done.** 53 pass, including sklearn PCA checks of all three methods |
+| Tests | **Done.** 56 pass, including sklearn PCA checks of all three methods |
 | Data, accuracy against k, robustness, 1/σ amplification | **Final** |
 | Benchmark, comparison table with big-O, log-log slopes, scaling plots | **Final.** No sizes skipped |
 | Validation (principal angles, Eckart–Young) | **Final.** `validation.csv`, `eckart_young.png` |
 | README, walkthrough | **Up to date** |
-| Method 1 stress tests (κ², rank deficiency, float32) | **Missing** (A) |
+| Method 1 stress tests (κ², rank deficiency, float32) | **Final** (A, merged from `stability-a`): `stability.csv`, `stability.png` |
 | Failure case and recommendation | **Missing** (team) |
 | Report, Beamer slides, poster | **Not in the repo** (team) |
 | Merge into `main` | **Not done.** The pull request is waiting for review |
@@ -42,10 +42,10 @@ All the linear algebra is written by hand in NumPy.
 
 | Owner | Done and final | Still open |
 |---|---|---|
-| **A** | `subspace.py` (subspace iteration with Rayleigh–Ritz), `covariance.py` (Method 1); passes the hand-off check and the sklearn check | Method 1 stress tests; AI-log entry; eigen-gap convergence derivation |
+| **A** | `subspace.py` (subspace iteration with Rayleigh–Ritz), `covariance.py` (Method 1), `experiments/stability.py` (stress tests); passes the hand-off check and the sklearn check | AI-log entry (placeholder added); eigen-gap convergence derivation |
 | **B** | `jacobi_svd.py`, `direct_svd.py` (Method 2), `validation.py`, `validation_plot.py`; 14 sweeps on full LFW | – |
 | **C** (Niladri) | `jacobi_eig.py`, `snapshot.py` (Method 3), `recognition.py`, `data.py`; accuracy, robustness and amplification experiments | Decide whether `DERIVATIONS_C.md` stays |
-| **D** (Ritika) | `qr.py`, `lsfit.py`, benchmark (saves each row as it goes), table with big-O, demo, `run_all.py` (8 steps), hand-off checker, README | The Person D row in the AI log's review table is blank |
+| **D** (Ritika) | `qr.py`, `lsfit.py`, benchmark (saves each row as it goes), table with big-O, demo, `run_all.py` (9 steps), hand-off checker, README | The Person D row in the AI log's review table is blank |
 | **Team** | Integration and final run on `integrate-final`, pushed | Failure case and recommendation; report, slides, poster; review and merge the PR; name the member behind three "the student" decisions in the AI log |
 
 ---
@@ -84,19 +84,23 @@ rule for every method lives in `config.py`.
 - **Recognition** (C): projection; Euclidean, cosine and whitened distances,
   vectorised; 1-NN; accuracy and balanced accuracy.
 - **Validation** (B): principal angles with B's own SVD; Eckart–Young errors.
+- **Stability** (A): `experiments/stability.py` runs three stress tests on all three
+  methods: a condition-number sweep, rank-deficient data, and float32 against
+  float64 on real faces.
 - **Delivery** (D):
-  - `run_all.py` runs 8 steps, each in its own process: tests, data, accuracy,
-    robustness, amplification, validation, benchmark, table.
+  - `run_all.py` runs 9 steps, each in its own process: tests, data, accuracy,
+    robustness, amplification, stability, validation, benchmark, table.
   - The Streamlit demo; `check_handoff.py`; README; `requirements.txt` (Python 3.11.0
     and the exact package versions of the `.venv`); `AI_USE_LOG.md`.
   - `PROJECT_WALKTHROUGH.md` (explains all four parts, A's and B's in §7.4–7.5) and
     `DERIVATIONS_C.md`.
 
-### 3.4 Tests: 53 cases, all pass
+### 3.4 Tests: 56 cases, all pass
 
 QR, Jacobi, slope fit, data splits, snapshot PCA, recognition (against sklearn KNN),
 experiments, benchmark and table, hand-off checker (with its own `np.linalg`
-references), demo, and **all three methods against sklearn PCA** (`test_validation.py`).
+references), demo, A's stability helpers (`test_stability.py`), and **all three
+methods against sklearn PCA** (`test_validation.py`).
 
 ---
 
@@ -178,7 +182,23 @@ it, which would remove that O(n³) cost.
 - Float32 visibly damages the trailing LFW eigenfaces, which makes this a good
   candidate for the failure case.
 
-### 4.6 Reduced settings (recorded in `config.py`, README, `environment.json`, the table)
+### 4.6 Numerical stability (A, `results/stability.csv`, `stability.png`; full run took 7.5 min)
+
+| κ(Xc) | Method 1 kept / worst σ error (float64) | Method 2 | Method 3 |
+|---|---|---|---|
+| 1e6 | 59 / 9.9e-7 | 59 / 2.5e-12 | 59 / 1.0e-6 |
+| 1e8 | **58** / 0.34 | 59 / 2.9e-10 | **57** / 5.5e-3 |
+| 1e12 | 37 / 1.7e-2 | 59 / 4.4e-6 | 38 / 1.8e-2 |
+
+- **κ²:** Methods 1 and 3 lose components from κ = 1e8 ≈ 1/√eps, while Method 2
+  keeps all 59 up to κ = 1e12. Their error grows like κ², Method 2's like κ.
+- **float32:** Methods 1 and 3 break down from κ ≈ 1e3–1e4 (1–6% error, then lost
+  components). Method 2's kept values stay within 5e-5. On real Olivetti all three
+  keep 50 of 50 with eigenvalue errors of 6e-7 to 5e-6.
+- **Rank deficiency:** all three find the true rank (20 of 40, 39 of 60), warn, and
+  are accurate to about 1e-14.
+
+### 4.7 Reduced settings (recorded in `config.py`, README, `environment.json`, the table)
 
 | Setting | Used | Brief |
 |---|---|---|
@@ -213,25 +233,25 @@ the robustness and amplification studies are as in the brief.
 8. **`validation_plot.py`** saves `results/validation.csv`, with the usual `final`
    column.
 9. **sklearn PCA checks** added for Methods 1 and 3, alongside Method 2.
-10. **`PROJECT_WALKTHROUGH.md`** updated:
+10. **A's stress tests** merged from `stability-a` and run in full (§4.6).
+11. **`PROJECT_WALKTHROUGH.md`** updated:
     - The banner, the settings and §7.1.
     - §7.3–7.5: A's and B's code explained.
     - Final numbers in §9–10, plus §11, §12 and §13.
+    - §9.4: A's stability experiment and its results.
 
 ---
 
 ## 6. Still open (needs a person)
 
-1. **A: Method 1 stress tests** from the architecture PDF: the κ(C) = κ(X̃)² loss,
-   rank deficiency, and float32 against float64. The PDF calls this the team's main
-   failure case. Work may exist on branch `stability-a`, which is not merged.
-2. **A: entry in `AI_USE_LOG.md`**, and the eigen-gap convergence derivation (PDF
-   step 6 for subspace iteration).
+1. **A: entry in `AI_USE_LOG.md`.** A clearly marked placeholder is there; only A can
+   fill it in.
+2. **A: the eigen-gap convergence derivation** (PDF step 6 for subspace iteration).
 3. **Person D's review row** in the `AI_USE_LOG.md` table is blank.
 4. **Three decisions in `AI_USE_LOG.md`** ("What people decided") still say "the
    student". Each needs the right team member's name.
 5. **Failure case and recommendation** (whole team). Evidence available:
-   - κ² for Method 1;
+   - κ² for Method 1: loses components from κ = 1e8, while Method 2 does not (§4.6);
    - float32 1/σ amplification for Method 3 (§4.5);
    - Method 1's d² memory and the timing results (§4.2).
 6. **C:** decide whether `DERIVATIONS_C.md` stays (its §6 still has "Likely viva

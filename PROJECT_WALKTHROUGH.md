@@ -90,8 +90,9 @@ experiments/
                    test matrix, and the eigenfaces picture (C)
   benchmark.py     time and memory as d and n grow (D)
   make_table.py    comparison table, slopes and scaling plots (D)
+  stability.py     stress tests: condition number, rank deficiency, float32 (A)
   validation_plot.py  cross-method principal angles, Eckart-Young plot (B)
-tests/             unit tests (46 test functions, 53 test cases) and check_handoff.py (D)
+tests/             unit tests (49 test functions, 56 test cases) and check_handoff.py (D)
 demo.py            Streamlit live demo (D)
 run_all.py         regenerates every result with one command (D)
 results/           the final results (every CSV row has final = True)
@@ -601,6 +602,50 @@ What this shows:
 - On the synthetic matrix the effect is large, and in float32 the √eps cut-off drops
   half the components. This is the cost of forming G, which Method 2 avoids.
 
+### 9.4 Numerical stability stress tests (`stability.py`, owner A, 274 lines)
+
+Where does forming XᵀX hurt? Three tests, each on all three methods with the same
+input. `synthetic(sigma)` builds X = A diag(σ) Bᵀ with D's QR, with A's columns
+orthogonal to the ones vector, so centring changes nothing and the singular values,
+and so κ(Xc) = σ₁/σ_min, are known exactly. `fit()` records whether the method warned
+that it kept fewer than k components.
+
+1. **Condition number sweep** (n = 60, d = 500, 59 true components, σ from 1 down to
+   1e-2 … 1e-12, float64 and float32): how many components each method keeps and the
+   worst relative error of the kept σᵢ.
+2. **Rank deficiency:** a rank-20 synthetic matrix with k = 40, and 40 Olivetti faces
+   each stacked twice (centred rank 39) with k = 60.
+3. **float32 against float64** on the real Olivetti training set (64 × 64, k = 50),
+   against Method 2 in float64 as the reference: eigenvalue error, subspace gap
+   (√Σ sin² of the principal angles, accurate for tiny angles), ‖WᵀW − I‖.
+
+Outputs: `stability.csv` (78 rows) and `stability.png`. Final results:
+
+| κ(Xc) | Method 1 kept / worst error (float64) | Method 2 | Method 3 |
+|---|---|---|---|
+| 1e4 | 59 / 7.8e-11 | 59 / 4.8e-14 | 59 / 2.7e-10 |
+| 1e6 | 59 / 9.9e-7 | 59 / 2.5e-12 | 59 / 1.0e-6 |
+| 1e7 | 59 / 1.4e-4 | 59 / 4.5e-11 | 59 / 4.5e-4 |
+| 1e8 | **58** / 0.34 | 59 / 2.9e-10 | **57** / 5.5e-3 |
+| 1e10 | 45 / 0.19 | 59 / 3.6e-8 | 46 / 8.4e-2 |
+| 1e12 | 37 / 1.7e-2 | 59 / 4.4e-6 | 38 / 1.8e-2 |
+
+What this shows:
+
+- **This is κ² in action.** The error of Methods 1 and 3 grows about 100 times for
+  every 10 times in κ (κ²); Method 2's grows about 10 times (κ). Methods 1 and 3 start
+  dropping components at κ = 1e8 ≈ 1/√eps, exactly where κ² reaches 1/eps. Method 2
+  keeps all 59 up to κ = 1e12.
+- **float32** moves the breakdown to κ ≈ 1/√eps₃₂ ≈ 3e3. Methods 1 and 3 already have
+  1–6% error at κ = 1e3 and drop components from κ = 1e4 (49 and 58 of 59). Method 2
+  keeps all 59 up to κ = 1e4 with errors around 1e-5, then drops components by its
+  own cut-off, never with a kept-σ error above 5e-5.
+- **Real faces are well conditioned,** so float32 is harmless for recognition: all
+  three methods keep 50 of 50 with eigenvalue errors of 6e-7 to 5e-6. The eigenface
+  subspace moves by 2–3e-3 for Methods 1 and 3, and 7e-5 for Method 2.
+- **Rank deficiency is handled by all three:** each finds the true rank exactly (20
+  of 40, 39 of 60), warns, and gets the kept σᵢ right to about 1e-14.
+
 ---
 
 ## 10. Benchmark, slope fitting and the comparison table
@@ -700,16 +745,17 @@ banner is shown while stubs are in use.
 
 ### `run_all.py` (owner D, 40 lines)
 
-One command regenerates everything. It is a plain list of 8 commands:
+One command regenerates everything. It is a plain list of 9 commands:
 
 1. unit tests
 2. sample faces and split checks (`eigenfaces.data`)
 3. accuracy against k
 4. robustness
 5. 1/σ amplification, which also saves the eigenfaces picture
-6. B's validation: principal angles and the Eckart–Young plot (no quick mode)
-7. benchmark
-8. comparison table and plots
+6. A's stability stress tests
+7. B's validation: principal angles and the Eckart–Young plot (no quick mode)
+8. benchmark
+9. comparison table and plots
 
 Each step runs in its own process (`subprocess.run` with the same Python), and the
 run stops at the first failure. `--quick` is passed through (2 seeds, k ∈ {5, 20, 50},
@@ -747,23 +793,20 @@ residual-honesty checks of the solver, and the timing-record checks.
 Done: A's and B's code is integrated, `check_handoff.py` prints `READY`, and the
 final run (reduced settings) is committed in `results/`. Still open:
 
-1. **A:** the Method 1 stress tests from the architecture PDF: the κ(C) = κ(X̃)² loss,
-   rank deficiency, and float32 against float64. (Work may exist on branch
-   `stability-a`; it is not merged.)
-2. **A:** A's entry in `AI_USE_LOG.md`, and the eigen-gap convergence derivation for
-   subspace iteration.
-3. **Whole team:** the failure case and recommendation. Candidates: κ² for Method 1,
-   float32 1/σ amplification for Method 3 (§9.3), Method 1's d² memory and the timing
-   results (§10.3).
-4. **Whole team:** review and merge the pull request from `integrate-final` into
+1. **A:** A's entry in `AI_USE_LOG.md` (a placeholder is there), and the eigen-gap
+   convergence derivation for subspace iteration. A's stress tests are done (§9.4).
+2. **Whole team:** the failure case and recommendation. Candidates: κ² for Method 1
+   (§9.4), float32 1/σ amplification for Method 3 (§9.3), Method 1's d² memory and
+   the timing results (§10.3).
+3. **Whole team:** review and merge the pull request from `integrate-final` into
    `main`.
-5. Report, Beamer slides and poster.
+4. Report, Beamer slides and poster.
 
 ---
 
 ## 13. Tests
 
-`python -m pytest tests` runs 46 test functions (53 test cases with
+`python -m pytest tests` runs 49 test functions (56 test cases with
 parametrisation) in under a minute:
 
 | File | Tests | Covers |
@@ -773,6 +816,7 @@ parametrisation) in under a minute:
 | `test_snapshot.py` (C) | 5 | same subspace as `np.linalg.svd` (compares WWᵀ, since signs flip); λ = σ²/(n−1); unit-length columns; μ; k capped at n−1 |
 | `test_recognition.py` (C) | 6 | hand-checked 3-4-5 example; whitened scaling; projection; agrees with sklearn KNN; zero vector gives no NaN; balanced accuracy |
 | `test_experiments.py` | 4 | each damage kind; occlusion area; component errors; the overlap `FLAG` check |
+| `test_stability.py` (A) | 3 | synthetic data has exactly the requested σ and rank; every method finds the true rank and warns; the subspace gap ignores signs and order |
 | `test_validation.py` (B) | 1 (3 cases) | each of Methods 1, 2 and 3 against sklearn PCA on a 40 × 60 case: principal angles and eigenvalues within 1e-6, same mean |
 | `test_qr.py` (D) | 4 | vs `np.linalg.qr` (3 shapes); zero column and first entry 0; `np.sign` breaks the mirror on x = (0, 3, 4); float32 kept and input unchanged |
 | `test_lsfit.py` (D) | 3 | back-substitution vs `np.linalg.solve`; exact power law; noisy fit vs `np.polyfit` (slope, intercept, residuals, R²) |
