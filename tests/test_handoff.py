@@ -64,6 +64,9 @@ def test_banned_calls_are_found():
     assert "np.linalg" in " ".join(ch.banned_calls(good_solver))   # the stubs use it
     assert ch.banned_calls(qr.householder_qr) == []
     assert ch.banned_calls(lsfit.fit_loglog) == []
+    # A's subspace.py says "No np.linalg is used here." in its docstring: not a call.
+    from eigenfaces import subspace
+    assert ch.banned_calls(subspace.top_k_eigh) == []
 
 
 def test_exit_code_is_2_while_stubs_remain(capsys):
