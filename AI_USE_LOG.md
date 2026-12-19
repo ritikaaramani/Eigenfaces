@@ -69,6 +69,7 @@ big-O cost, and no defensive checks beyond those that matter mathematically.
   after the rewrite are identical (`BASELINE_NUMBERS.txt`); the splits were compared
   row by row with the old code; the Jacobi test was confirmed to fail with `np.sign`.
 
+simplify-d
 ## 2026-12-18: Claude rewrote Person D's files for simplicity
 
 Tool: Claude Code (Claude Opus 5.5), on branch `simplify-d`. At the student's request
@@ -92,10 +93,24 @@ docstrings with the formula and big-O cost. No file outside D's was edited.
   `python run_all.py --quick` runs to the end (NOT FINAL: stubs), the banned-call
   search finds nothing in `qr.py` and `lsfit.py`, and the demo starts without errors.
 
+## 2026-12-17 to 2026-12-18: Person B (Method 2 — Direct SVD & Validation)
+
+Tool: Gemini, on branch `simplify-b`.
+
+- **2026-12-17:** Used Gemini to clarify the mathematical concepts behind Method 2 (one-sided Jacobi SVD, condition numbers, principal angles, and Eckart-Young).
+- **2026-12-18:** Used Gemini for NumPy syntax help, aligning `direct_svd.py` with the repo's shared interface (`stage`, `record_iterations`, `warn_if_fewer`)
+- **Files added/edited:** `eigenfaces/jacobi_svd.py`, `eigenfaces/direct_svd.py`, `eigenfaces/validation.py`, `experiments/validation_plot.py`, and the `pca_svd` swap line in `eigenfaces/interfaces.py`.
+- **How it was checked:** Verified all Part B checks pass in `python tests/check_handoff.py` and ran `python -m pytest tests`.  
+
+
 ## To be completed by the students
 
 | Date | Who | What I reviewed, changed or can explain |
 |---|---|---|
 | 2026-12-18 | Person C | reviewed all rewritten C files line by line; can explain the study-order lines in each file |
+simplify-d
 | 2026-12-18 | Person D | |
+
+| 2026-12-18 | Person B | implemented and verified `jacobi_svd.py`, `direct_svd.py`, `validation.py`, and `validation_plot.py` against `check_handoff.py` and `pytest` |
+
 | | | |
