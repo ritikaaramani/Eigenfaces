@@ -2,7 +2,7 @@
 
 Finds the k largest eigenvalues and their eigenvectors of a symmetric matrix A.
 Method 1 calls it on the covariance matrix C (d x d), and Method 3 calls it on
-the Gram matrix G (n x n). No np.linalg is used here.
+the Gram matrix G (n x n). No library eigensolver is used here.
 """
 
 import numpy as np
